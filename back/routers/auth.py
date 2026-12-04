@@ -17,9 +17,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["Аутентификация"])
 
-# auto_error=False нужен, чтобы самим вернуть 401 вместо стандартного 403.
 bearer_scheme = HTTPBearer(auto_error=False)
-
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -55,7 +53,6 @@ def get_current_user(
         )
     return user
 
-
 @router.post("/register", response_model=TokenResponse, status_code=201)
 def register(payload: UserCreate) -> dict[str, Any]:
     """Создаёт пользователя и сразу выдаёт ему токен."""
@@ -68,7 +65,6 @@ def register(payload: UserCreate) -> dict[str, Any]:
             (payload.username, hash_password(payload.password), created_at),
         )
     except sqlite3.IntegrityError:
-        # На случай одновременной регистрации одного и того же логина.
         raise HTTPException(status_code=409, detail="Это имя уже занято")
     logger.info("Зарегистрирован пользователь %s (id=%s)", payload.username, user_id)
     return {
@@ -76,7 +72,6 @@ def register(payload: UserCreate) -> dict[str, Any]:
         "token_type": "bearer",
         "user": {"id": user_id, "username": payload.username},
     }
-
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest) -> dict[str, Any]:
@@ -92,7 +87,6 @@ def login(payload: LoginRequest) -> dict[str, Any]:
         "token_type": "bearer",
         "user": {"id": user["id"], "username": user["username"]},
     }
-
 
 @router.get("/me", response_model=User)
 def read_me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:

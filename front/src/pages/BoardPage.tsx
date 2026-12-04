@@ -1,9 +1,3 @@
-// Доска задач: три колонки, перетаскивание карточек и live-обновления.
-//
-// Маршрут динамический: /boards/:boardId, id берём через useParams.
-// Все изменения приходят по WebSocket от сервера, поэтому после drag&drop
-// или сохранения задачи ручная перезагрузка не нужна.
-
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { addBoardMember, getBoard, getBoardMembers, removeBoardMember } from '../api/boards'
@@ -20,13 +14,11 @@ import { STATUS_TITLES, TASK_STATUSES } from '../types'
 import type { Board, Photo, ServerEvent, Task, TaskStatus, User } from '../types'
 import styles from './BoardPage.module.css'
 
-/** Состояние страницы по паттерну loading / error / data. */
 type PageState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; board: Board; tasks: Task[]; photos: Photo[]; members: User[] }
 
-/** Какое окно открыто: создание новой задачи или редактирование существующей. */
 type ModalState = { mode: 'create'; status: TaskStatus } | { mode: 'edit'; task: Task }
 
 export default function BoardPage() {
@@ -41,7 +33,6 @@ export default function BoardPage() {
   const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<TaskStatus | null>(null)
 
-  // --- Загрузка доски, задач и вложений одним запросом -----------------------
   useEffect(() => {
     if (!isValidId) {
       setPage({ status: 'error', message: 'В адресе указан некорректный номер доски.' })
@@ -68,9 +59,7 @@ export default function BoardPage() {
     }
   }, [boardId, isValidId, reloadKey])
 
-  // --- Живые события доски ---------------------------------------------------
   function handleSocketEvent(event: ServerEvent) {
-    // Сервер отказал во входе в комнату (например, доступ к доске отозвали).
     if (event.type === 'error') {
       setActionError(event.message)
       return
@@ -97,21 +86,18 @@ export default function BoardPage() {
 
   const socket = useBoardSocket(isValidId ? boardId : null, handleSocketEvent)
 
-  /** Изменение задачи локально (после ответа API). */
   function applyTask(task: Task) {
     setPage((previous) =>
       previous.status === 'ready' ? { ...previous, tasks: putTask(previous.tasks, task) } : previous,
     )
   }
 
-  /** Добавление фото локально (пришло по SSE или по WebSocket). */
   function applyPhoto(photo: Photo) {
     setPage((previous) =>
       previous.status === 'ready' ? { ...previous, photos: putPhoto(previous.photos, photo) } : previous,
     )
   }
 
-  // --- Действия --------------------------------------------------------------
   async function handleDrop(status: TaskStatus) {
     const taskId = draggedTaskId
     setDraggedTaskId(null)
@@ -125,12 +111,9 @@ export default function BoardPage() {
       return
     }
 
-    // Ставим карточку в конец выбранной колонки.
     const positions = page.tasks.filter((item) => item.status === status).map((item) => item.position)
     const nextPosition = (positions.length > 0 ? Math.max(...positions) : 0) + 1
 
-    // Сначала обновляем экран, потом отправляем запрос — перетаскивание
-    // должно ощущаться мгновенным.
     applyTask({ ...task, status, position: nextPosition })
     setActionError(null)
 
@@ -150,7 +133,6 @@ export default function BoardPage() {
     setActionError(null)
 
     if (modal.mode === 'create') {
-      // Исполнителей передаём сразу в одном запросе — сервер уведомит их сам.
       applyTask(
         await createTask(boardId, {
           title: values.title,
@@ -185,24 +167,20 @@ export default function BoardPage() {
     )
   }
 
-  /** Обновление списка участников локально. */
   function applyMembers(members: User[]) {
     setPage((previous) => (previous.status === 'ready' ? { ...previous, members } : previous))
   }
 
-  /** Владелец добавляет участника по логину. */
   async function handleAddMember(username: string) {
     await addBoardMember(boardId, username)
     applyMembers(await getBoardMembers(boardId))
   }
 
-  /** Владелец удаляет участника. */
   async function handleRemoveMember(userId: number) {
     await removeBoardMember(boardId, userId)
     applyMembers(await getBoardMembers(boardId))
   }
 
-  // --- Отрисовка -------------------------------------------------------------
   if (page.status === 'loading') {
     return <Loader text="Загружаем доску…" />
   }
@@ -249,7 +227,7 @@ export default function BoardPage() {
           />
           <span className={styles.statusText}>{socketLabel}</span>
           {socket.viewers.length > 0 && (
-            <span className={styles.viewers}>👀 {socket.viewers.join(', ')}</span>
+            <span className={styles.viewers}>смотрят: {socket.viewers.join(', ')}</span>
           )}
         </div>
       </div>
@@ -274,7 +252,7 @@ export default function BoardPage() {
               key={status}
               className={dragOverStatus === status ? styles.columnActive : styles.column}
               onDragOver={(event) => {
-                event.preventDefault() // без этого drop не сработает
+                event.preventDefault()
                 setDragOverStatus(status)
               }}
               onDragLeave={() => setDragOverStatus(null)}
@@ -325,13 +303,11 @@ export default function BoardPage() {
   )
 }
 
-/** Кладёт задачу в список: обновляет существующую или добавляет новую. */
 function putTask(tasks: Task[], incoming: Task): Task[] {
   const exists = tasks.some((task) => task.id === incoming.id)
   return exists ? tasks.map((task) => (task.id === incoming.id ? incoming : task)) : [...tasks, incoming]
 }
 
-/** Кладёт фото в начало списка, убирая дубль по id. */
 function putPhoto(photos: Photo[], incoming: Photo): Photo[] {
   return [incoming, ...photos.filter((photo) => photo.id !== incoming.id)]
 }

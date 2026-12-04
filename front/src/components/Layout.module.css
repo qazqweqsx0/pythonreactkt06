@@ -8,8 +8,7 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(15, 17, 23, 0.85);
-  backdrop-filter: blur(10px);
+  background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
 
@@ -39,7 +38,7 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), #a855f7);
+  background: var(--accent);
   display: grid;
   place-items: center;
   color: #fff;
@@ -86,9 +85,10 @@
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--panel);
-  font-size: 16px;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  color: var(--text);
+  color: var(--muted);
 }
 
 .bellButton:hover {
@@ -104,7 +104,7 @@
   padding: 0 5px;
   border-radius: 9px;
   background: var(--danger);
-  color: #1a1a1a;
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
   display: grid;

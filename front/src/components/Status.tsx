@@ -1,6 +1,3 @@
-// Два маленьких компонента для состояний загрузки и ошибки,
-// чтобы не повторять одинаковую разметку на каждой странице.
-
 import styles from './Status.module.css'
 
 export function Loader({ text = 'Загрузка…' }: { text?: string }) {

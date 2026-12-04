@@ -1,6 +1,3 @@
-// Страница входа и регистрации.
-// Форма с клиентской валидацией: проверяем логин и пароль до запроса на сервер.
-
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { login, register } from '../api/auth'
@@ -33,7 +30,6 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
-  // Уже вошли — сразу уводим с формы входа.
   if (token) {
     return <Navigate to={redirectTo} replace />
   }
@@ -145,8 +141,8 @@ export default function LoginPage() {
         </form>
 
         <p className={styles.hint}>
-          После входа откройте приложение во второй вкладке (или в другом браузере) под другим
-          пользователем — доска будет обновляться у всех сразу.
+          Откройте вторую вкладку и войдите другим пользователем — доска будет обновляться у обоих
+          сразу.
         </p>
       </div>
     </div>

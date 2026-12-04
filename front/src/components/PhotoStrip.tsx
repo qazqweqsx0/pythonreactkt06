@@ -1,11 +1,3 @@
-// Вложения доски: загрузка картинки в два шага и живой прогресс.
-//
-// Шаг 1 — POST /api/boards/{id}/photos: файл улетает на сервер,
-//           процент отправки считает браузер (onUploadProgress).
-// Шаг 2 — EventSource на /api/uploads/{job_id}/events: сервер присылает
-//           именованные события progress, пока Pillow делает миниатюру,
-//           и завершает поток событием complete с готовым фото.
-
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { fileUrl, getErrorMessage } from '../api/client'
@@ -17,7 +9,6 @@ import styles from './PhotoStrip.module.css'
 interface PhotoStripProps {
   boardId: number
   photos: Photo[]
-  /** Вызывается, когда сервер закончил обработку картинки. */
   onUploaded: (photo: Photo) => void
 }
 
@@ -29,7 +20,7 @@ export default function PhotoStrip({ boardId, photos, onUploaded }: PhotoStripPr
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    event.target.value = '' // позволяет выбрать тот же файл ещё раз
+    event.target.value = ''
     if (!file) {
       return
     }
@@ -52,8 +43,6 @@ export default function PhotoStrip({ boardId, photos, onUploaded }: PhotoStripPr
     }
   }
 
-  // Один общий прогресс на два шага: отправка файла — 0…50 %,
-  // обработка на сервере — 50…100 %. Так полоска растёт монотонно.
   const percent = progress ? 50 + Math.round(progress.percent / 2) : Math.round(uploadPercent / 2)
   const stage = progress
     ? progress.stage
@@ -110,10 +99,6 @@ export default function PhotoStrip({ boardId, photos, onUploaded }: PhotoStripPr
   )
 }
 
-/**
- * Ждёт, пока сервер обработает картинку, и возвращает готовое фото.
- * Поток закрываем сами при событии complete.
- */
 function waitForProcessing(
   jobId: string,
   onProgress: (progress: UploadProgress) => void,

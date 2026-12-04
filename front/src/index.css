@@ -1,21 +1,25 @@
-/* Глобальные стили: сброс, переменные темы и базовые элементы страницы.
-   Стили компонентов живут в CSS-модулях рядом с компонентами. */
-
 :root {
-  --bg: #0f1117;
-  --panel: #171a23;
-  --panel-2: #1e222d;
-  --border: #2a3040;
-  --text: #e8eaf0;
-  --muted: #98a1b6;
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.15);
-  --danger: #f87171;
-  --ok: #34d399;
-  --radius: 10px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --bg: #f5f4f0;
+  --panel: #ffffff;
+  --panel-2: #f0efea;
+  --border: #dfdcd4;
+  --border-strong: #cbc7bd;
+  --text: #23211e;
+  --muted: #767066;
+  --accent: #2f6b57;
+  --accent-hover: #275a49;
+  --accent-soft: #e6efe9;
+  --accent-tint: rgba(47, 107, 87, 0.06);
+  --danger: #a63f36;
+  --danger-soft: #fbeeec;
+  --danger-border: #eed4d0;
+  --danger-text: #8d3a31;
+  --ok: #2f6b57;
+  --overlay: rgba(35, 33, 30, 0.42);
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(35, 33, 30, 0.05), 0 6px 20px rgba(35, 33, 30, 0.06);
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -60,6 +64,7 @@ select,
 button {
   font-family: inherit;
   font-size: inherit;
+  color: inherit;
 }
 
 ::-webkit-scrollbar {
@@ -68,7 +73,7 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2c3242;
+  background: #d8d4ca;
   border-radius: 8px;
 }
 

@@ -1,6 +1,3 @@
-// Общая «рамка» приложения: шапка с навигацией, колокольчик уведомлений и выход.
-// Здесь же открывается WebSocket-соединение для уведомлений.
-
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { markAllNotificationsRead } from '../api/notifications'
@@ -11,7 +8,6 @@ import { formatTime } from '../lib/format'
 import styles from './Layout.module.css'
 
 export default function Layout() {
-  // Подписываемся на уведомления, пока пользователь авторизован.
   useNotificationsSocket()
 
   const user = useAuthStore((state) => state.user)
@@ -33,7 +29,6 @@ export default function Layout() {
     try {
       await markAllNotificationsRead()
     } catch {
-      // даже если запрос не прошёл, локально отмечаем прочитанными
     }
     markAllRead()
   }
@@ -67,7 +62,20 @@ export default function Layout() {
                 onClick={() => setBellOpen((open) => !open)}
                 title="Уведомления"
               >
-                🔔
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                  <path d="M10.5 21a2 2 0 0 0 3 0" />
+                </svg>
                 {unread > 0 && <span className={styles.badge}>{unread}</span>}
               </button>
 

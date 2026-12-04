@@ -3,10 +3,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(900px 500px at 15% 0%, rgba(99, 102, 241, 0.18), transparent 60%),
-    radial-gradient(700px 500px at 90% 100%, rgba(168, 85, 247, 0.14), transparent 60%),
-    var(--bg);
+  background: var(--bg);
 }
 
 .card {
@@ -29,7 +26,7 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), #a855f7);
+  background: var(--accent);
   display: grid;
   place-items: center;
   color: #fff;
@@ -100,7 +97,7 @@
 }
 
 .fieldError {
-  color: #fca5a5;
+  color: var(--danger-text);
   font-size: 12px;
 }
 
@@ -108,9 +105,9 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(248, 113, 113, 0.1);
-  border: 1px solid rgba(248, 113, 113, 0.35);
-  color: #fca5a5;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
   font-size: 13px;
 }
 
@@ -126,7 +123,7 @@
 }
 
 .submit:hover:not(:disabled) {
-  background: #7c7ff5;
+  background: var(--accent-hover);
 }
 
 .submit:disabled {

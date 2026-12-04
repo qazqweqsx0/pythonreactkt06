@@ -26,7 +26,6 @@ SELECT t.id,
 FROM tasks t
 """
 
-
 def attach_assignees(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Добавляет задачам исполнителей одним запросом, без N+1."""
     if not tasks:
@@ -47,7 +46,6 @@ def attach_assignees(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         task["assignees"] = assignees_by_task[task["id"]]
     return tasks
 
-
 def load_task(task_id: int) -> dict[str, Any] | None:
     """Возвращает задачу с исполнителями или None."""
     task = fetch_one(TASK_SELECT + " WHERE t.id = ?", (task_id,))
@@ -55,14 +53,12 @@ def load_task(task_id: int) -> dict[str, Any] | None:
         return None
     return attach_assignees([task])[0]
 
-
 def ensure_task_exists(task_id: int) -> dict[str, Any]:
     """Возвращает задачу или бросает 404 «Задача не найдена»."""
     task = load_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Задача не найдена")
     return task
-
 
 def validate_assignees(board_id: int, assignee_ids: list[int]) -> list[int]:
     """Проверяет, что исполнители — участники доски, и убирает дубликаты."""
@@ -76,7 +72,6 @@ def validate_assignees(board_id: int, assignee_ids: list[int]) -> list[int]:
             )
     return unique_ids
 
-
 def replace_assignees(task_id: int, assignee_ids: list[int]) -> None:
     """Полностью заменяет набор исполнителей задачи."""
     execute("DELETE FROM task_assignees WHERE task_id = ?", (task_id,))
@@ -85,7 +80,6 @@ def replace_assignees(task_id: int, assignee_ids: list[int]) -> None:
             "INSERT INTO task_assignees (task_id, user_id) VALUES (?, ?)",
             (task_id, user_id),
         )
-
 
 async def notify_added_assignees(
     task: dict[str, Any],
@@ -98,7 +92,6 @@ async def notify_added_assignees(
             continue
         text = f"{actor['username']} назначил вам задачу «{task['title']}»"
         await notify_user(user_id, text)
-
 
 @router.get("/api/boards/{board_id}/tasks", response_model=list[Task])
 def list_tasks(
@@ -113,7 +106,6 @@ def list_tasks(
     )
     return attach_assignees(tasks)
 
-
 @router.post("/api/boards/{board_id}/tasks", response_model=Task, status_code=201)
 async def create_task(
     board_id: int,
@@ -124,7 +116,6 @@ async def create_task(
     ensure_board_access(board_id, current_user["id"])
     assignee_ids = validate_assignees(board_id, payload.assignee_ids or [])
 
-    # Новая задача встаёт последней в своей колонке.
     row = fetch_one(
         "SELECT COALESCE(MAX(position), 0) + 1 AS next_position "
         "FROM tasks WHERE board_id = ? AND status = ?",
@@ -142,7 +133,6 @@ async def create_task(
     await manager.broadcast_to_board(board_id, {"type": "task_created", "task": task})
     await notify_added_assignees(task, assignee_ids, current_user)
     return task
-
 
 @router.patch("/api/tasks/{task_id}", response_model=Task)
 async def update_task(
@@ -184,7 +174,6 @@ async def update_task(
         added_ids = [user_id for user_id in new_ids if user_id not in old_ids]
         await notify_added_assignees(updated, added_ids, current_user)
     return updated
-
 
 @router.delete("/api/tasks/{task_id}", status_code=204)
 async def delete_task(

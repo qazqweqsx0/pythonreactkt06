@@ -1,7 +1,3 @@
-// Авторизация: токен, текущий пользователь и действия входа/выхода.
-// zustand + persist: токен переживает перезагрузку страницы,
-// поэтому PrivateRoute проверяется и при прямом переходе по адресу.
-
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User } from '../types'
@@ -23,6 +19,6 @@ export const useAuthStore = create<AuthState>()(
       setUser: (user) => set({ user }),
       logout: () => set({ token: null, user: null }),
     }),
-    { name: 'liveboard-auth' }, // ключ в localStorage
+    { name: 'liveboard-auth' },
   ),
 )

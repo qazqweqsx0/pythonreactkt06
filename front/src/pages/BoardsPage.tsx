@@ -1,5 +1,3 @@
-// Список досок: загрузка через useRequest и создание новой доски.
-
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { createBoard, deleteBoard, getBoards } from '../api/boards'

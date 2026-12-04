@@ -1,5 +1,3 @@
-// Запросы авторизации.
-
 import { api } from './client'
 import type { User } from '../types'
 

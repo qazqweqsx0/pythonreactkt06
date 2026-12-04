@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["WebSocket"])
 
-
 def load_user_by_token(token: str | None) -> dict[str, Any] | None:
     """Проверяет JWT и возвращает пользователя из базы."""
     if not token:
@@ -30,7 +29,6 @@ def load_user_by_token(token: str | None) -> dict[str, Any] | None:
     except (KeyError, TypeError, ValueError):
         return None
     return fetch_one("SELECT id, username FROM users WHERE id = ?", (user_id,))
-
 
 async def handle_message(client: Client, raw: str) -> None:
     """Разбирает одно сообщение клиента: join или leave."""
@@ -99,13 +97,11 @@ async def handle_message(client: Client, raw: str) -> None:
             {"type": "error", "message": "Неизвестный тип сообщения"}
         )
 
-
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: str | None = None) -> None:
     """Держит соединение: сначала hello, затем join/leave и события досок."""
     user = load_user_by_token(token)
     if user is None:
-        # Токен проверяем до accept(), как требует контракт.
         await websocket.close(code=4401)
         return
 
@@ -128,7 +124,6 @@ async def websocket_endpoint(websocket: WebSocket, token: str | None = None) -> 
     except WebSocketDisconnect:
         logger.info("WebSocket отключён: %s", client.username)
     except Exception:
-        # Любая ошибка не должна ронять сервер — только рвать это соединение.
         logger.exception("Ошибка в WebSocket-цикле пользователя %s", client.username)
     finally:
         board_id = client.board_id

@@ -11,7 +11,6 @@ from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
-
 @dataclass
 class Client:
     """Одно открытое WebSocket-соединение (вкладка браузера)."""
@@ -21,12 +20,10 @@ class Client:
     username: str
     board_id: int | None = None
 
-
 class ConnectionManager:
     """Хранит все соединения и рассылает им события."""
 
     def __init__(self) -> None:
-        # Список, а не словарь: у одного пользователя может быть несколько вкладок.
         self.clients: list[Client] = []
 
     def connect(self, client: Client) -> None:
@@ -91,6 +88,4 @@ class ConnectionManager:
                 logger.warning("Соединение пользователя %s потеряно: %s", client.username, result)
                 self.disconnect(client)
 
-
-# Единственный общий экземпляр менеджера на всё приложение.
 manager = ConnectionManager()

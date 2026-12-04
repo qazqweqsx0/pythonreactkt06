@@ -1,7 +1,3 @@
-// Универсальный хук для запросов к API.
-// Реализует паттерн loading / error / data в виде дискриминированного union:
-// пока грузим — status 'loading', при ошибке — 'error', после успеха — 'success'.
-
 import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/client'
 
@@ -15,10 +11,6 @@ export interface UseRequestResult<T> {
   reload: () => void
 }
 
-/**
- * @param fetcher функция запроса (например, () => getBoards())
- * @param deps зависимости: при их изменении запрос выполняется заново
- */
 export function useRequest<T>(fetcher: () => Promise<T>, deps: unknown[]): UseRequestResult<T> {
   const [state, setState] = useState<RequestState<T>>({ status: 'loading', data: null, error: null })
   const [reloadCount, setReloadCount] = useState(0)
@@ -44,7 +36,6 @@ export function useRequest<T>(fetcher: () => Promise<T>, deps: unknown[]): UseRe
     return () => {
       cancelled = true
     }
-    // fetcher намеренно не в зависимостях: важны только deps и повторная загрузка
   }, [...deps, reloadCount])
 
   return { state, reload }

@@ -1,7 +1,3 @@
-// WebSocket-подключение к конкретной доске.
-// Хук сам подключается, входит в «комнату» доски, отдаёт события наружу
-// и сообщает статус соединения и список участников.
-
 import { useEffect, useRef, useState } from 'react'
 import { WS_URL } from '../api/client'
 import { useAuthStore } from '../store/auth'
@@ -14,7 +10,6 @@ export interface BoardSocket {
   viewers: string[]
 }
 
-/** @param boardId id доски или null, если адрес некорректный (тогда не подключаемся) */
 export function useBoardSocket(
   boardId: number | null,
   onEvent: (event: ServerEvent) => void,
@@ -22,7 +17,6 @@ export function useBoardSocket(
   const [status, setStatus] = useState<SocketStatus>('connecting')
   const [viewers, setViewers] = useState<string[]>([])
 
-  // Колбэк храним в ref: пересоздавать соединение из-за него не нужно.
   const handlerRef = useRef(onEvent)
   useEffect(() => {
     handlerRef.current = onEvent
@@ -39,7 +33,6 @@ export function useBoardSocket(
 
     socket.onopen = () => {
       setStatus('open')
-      // Входим в комнату доски: дальше сервер шлёт события только её участникам.
       socket.send(JSON.stringify({ type: 'join', board_id: boardId }))
     }
 
@@ -48,7 +41,7 @@ export function useBoardSocket(
       try {
         event = JSON.parse(message.data) as ServerEvent
       } catch {
-        return // битое сообщение не должно ронять интерфейс
+        return
       }
 
       if (event.type === 'joined' || event.type === 'presence') {
@@ -61,7 +54,7 @@ export function useBoardSocket(
     socket.onclose = () => setStatus('closed')
 
     return () => {
-      socket.onclose = null // чтобы «закрытие при размонтировании» не считалось ошибкой
+      socket.onclose = null
       socket.close()
     }
   }, [boardId])

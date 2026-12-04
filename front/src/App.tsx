@@ -1,11 +1,3 @@
-// Все маршруты приложения.
-//
-//  /login              — вход и регистрация (без авторизации)
-//  /boards             — список досок (защищён)
-//  /boards/:boardId    — доска, динамический маршрут с типизированным useParams (защищён)
-//  /profile            — профиль и уведомления (защищён)
-//  *                   — страница 404
-
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import PrivateRoute from './components/PrivateRoute'
@@ -20,7 +12,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Всё внутри PrivateRoute доступно только с токеном */}
+      {}
       <Route element={<PrivateRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/boards" replace />} />

@@ -1,5 +1,3 @@
-// Уведомления пользователя.
-
 import { api } from './client'
 import type { Notification } from '../types'
 

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Smoke-тест backend LiveBoard: поднимает сервер и проходит сценарий проверки."""
 
 from __future__ import annotations
@@ -28,13 +27,11 @@ WS_URL = "ws://127.0.0.1:8000/ws"
 DB_FILES = ("liveboard.db", "liveboard.db-wal", "liveboard.db-shm")
 UPLOAD_FOLDERS = ("originals", "thumbnails")
 
-# Без прокси: проверяем именно локальный сервер.
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 FAILED: list[str] = []
 
 BOARD_TITLE = "Проект LiveBoard"
-
 
 def check(name: str, condition: bool, detail: str = "") -> bool:
     """Печатает результат одной проверки и запоминает провал."""
@@ -45,7 +42,6 @@ def check(name: str, condition: bool, detail: str = "") -> bool:
     print(f"[FAIL] {message}")
     FAILED.append(message)
     return False
-
 
 def raw_request(
     method: str,
@@ -72,7 +68,6 @@ def raw_request(
             key.lower(): value for key, value in error.headers.items()
         }
 
-
 def api(
     method: str,
     path: str,
@@ -97,7 +92,6 @@ def api(
             parsed = content.decode("utf-8", errors="replace")
     return status, parsed
 
-
 def post_file(path: str, token: str, filename: str, content: bytes, content_type: str) -> tuple[int, Any]:
     """Отправляет multipart/form-data с полем file."""
     boundary = f"----LiveBoard{uuid.uuid4().hex}"
@@ -117,7 +111,6 @@ def post_file(path: str, token: str, filename: str, content: bytes, content_type
         return status, json.loads(raw) if raw else None
     except json.JSONDecodeError:
         return status, raw.decode("utf-8", errors="replace")
-
 
 def read_sse(path: str, timeout: float = 60.0) -> list[tuple[str, dict[str, Any]]]:
     """Читает SSE-поток до закрытия соединения сервером."""
@@ -142,7 +135,7 @@ def read_sse(path: str, timeout: float = 60.0) -> list[tuple[str, dict[str, Any]
             if line == "":
                 flush()
             elif line.startswith(":"):
-                continue  # служебный комментарий-пинг sse-starlette
+                continue
             elif line.startswith("event:"):
                 event_name = line[len("event:"):].strip()
             elif line.startswith("data:"):
@@ -150,18 +143,14 @@ def read_sse(path: str, timeout: float = 60.0) -> list[tuple[str, dict[str, Any]
     flush()
     return events
 
-
 def ws_connect_token(token: str):
     """Открывает WebSocket с токеном в query-параметре."""
     url = f"{WS_URL}?token={urllib.parse.quote(token)}"
-    # legacy=True: соединение живёт вне контекстного менеджера (закрываем сами).
     return ws_connect(url, proxy=None, open_timeout=10, legacy=True)
-
 
 def recv_json(connection, timeout: float = 5.0) -> dict[str, Any]:
     """Читает одно WS-сообщение и разбирает JSON."""
     return json.loads(connection.recv(timeout=timeout))
-
 
 def wait_for(connection, message_type: str, timeout: float = 5.0) -> dict[str, Any] | None:
     """Ждёт первое WS-сообщение нужного типа, остальные пропускает."""
@@ -177,7 +166,6 @@ def wait_for(connection, message_type: str, timeout: float = 5.0) -> dict[str, A
         if message.get("type") == message_type:
             return message
 
-
 def drain(connection, duration: float = 1.0) -> list[dict[str, Any]]:
     """Собирает все сообщения, пришедшие за указанное время."""
     messages: list[dict[str, Any]] = []
@@ -191,11 +179,9 @@ def drain(connection, duration: float = 1.0) -> list[dict[str, Any]]:
         except TimeoutError:
             return messages
 
-
 def assignee_names(task: dict[str, Any]) -> list[str]:
     """Достаёт из задачи имена исполнителей в порядке ответа API."""
     return [user["username"] for user in task.get("assignees", [])]
-
 
 def make_test_png(path: Path) -> None:
     """Рисует простую PNG-картинку для проверки загрузки."""
@@ -205,13 +191,11 @@ def make_test_png(path: Path) -> None:
     draw.text((320, 280), "LiveBoard", fill=(20, 20, 20))
     image.save(path, format="PNG")
 
-
 def port_is_free(port: int = 8000) -> bool:
     """Проверяет, что порт свободен."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.settimeout(0.5)
         return probe.connect_ex(("127.0.0.1", port)) != 0
-
 
 def cleanup_state() -> None:
     """Удаляет тестовую базу и загруженные тестами файлы."""
@@ -224,7 +208,6 @@ def cleanup_state() -> None:
         for item in directory.iterdir():
             if item.is_file() and item.name != ".gitkeep":
                 item.unlink(missing_ok=True)
-
 
 def start_server() -> subprocess.Popen[str]:
     """Запускает uvicorn отдельным процессом в папке back/."""
@@ -247,7 +230,6 @@ def start_server() -> subprocess.Popen[str]:
         text=True,
     )
 
-
 def wait_for_server(process: subprocess.Popen[str], timeout: float = 30.0) -> bool:
     """Ждёт, пока /api/health начнёт отвечать 200."""
     deadline = time.monotonic() + timeout
@@ -263,7 +245,6 @@ def wait_for_server(process: subprocess.Popen[str], timeout: float = 30.0) -> bo
         time.sleep(0.2)
     return False
 
-
 def stop_server(process: subprocess.Popen[str]) -> None:
     """Останавливает uvicorn: сначала вежливо, затем принудительно."""
     if process.poll() is not None:
@@ -274,7 +255,6 @@ def stop_server(process: subprocess.Popen[str]) -> None:
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait(timeout=5)
-
 
 def register(username: str, password: str) -> dict[str, Any]:
     """Регистрирует пользователя и возвращает ответ API."""
@@ -287,10 +267,8 @@ def register(username: str, password: str) -> dict[str, Any]:
         raise RuntimeError(f"Не удалось зарегистрировать {username}: {status} {payload}")
     return payload
 
-
 def run_checks() -> None:
     """Проходит весь сценарий проверки по шагам."""
-    # --- 1. Служебный health и CORS -------------------------------------
     status, health = api("GET", "/api/health")
     check("1.1 GET /api/health -> 200", status == 200, f"код {status}")
     check(
@@ -307,7 +285,6 @@ def run_checks() -> None:
         allow_origin = response.headers.get("access-control-allow-origin")
     check("1.3 CORS отдаёт Access-Control-Allow-Origin из .env", allow_origin == origin, str(allow_origin))
 
-    # --- 2. Регистрация, логин, /me ------------------------------------
     vasya = register("vasya", "secret1")
     vasya_token = vasya["access_token"]
     vasya_id = vasya["user"]["id"]
@@ -364,7 +341,6 @@ def run_checks() -> None:
     status, _ = api("GET", "/api/users", token=vasya_token)
     check("2.9 глобальный GET /api/users удалён -> 404", status == 404, f"код {status}")
 
-    # --- 3. Приватная доска: доступ только у владельца ------------------
     status, board = api("POST", "/api/boards", token=vasya_token, payload={"title": BOARD_TITLE})
     board_id = board["id"] if isinstance(board, dict) else -1
     check("3.1 POST /api/boards -> 201", status == 201, f"код {status}, {board}")
@@ -448,7 +424,6 @@ def run_checks() -> None:
         repr(board_after),
     )
 
-    # --- 4. WS без доступа и добавление участника ----------------------
     petya_ws = ws_connect_token(petya_token)
     hello_petya = recv_json(petya_ws)
     check(
@@ -632,7 +607,6 @@ def run_checks() -> None:
         f"код {status}, {body}",
     )
 
-    # --- 5. Несколько исполнителей у задачи ----------------------------
     status, added_kolya = api(
         "POST",
         f"/api/boards/{board_id}/members",
@@ -890,7 +864,6 @@ def run_checks() -> None:
         f"код {status}, {tasks_now}",
     )
 
-    # --- 6. Фото, SSE и ошибки -----------------------------------------
     with TemporaryDirectory() as temp_dir:
         png_path = Path(temp_dir) / "photo.png"
         make_test_png(png_path)
@@ -909,7 +882,7 @@ def run_checks() -> None:
         status == 202 and bool(job_id),
         f"код {status}, {job}",
     )
-    events = read_sse(f"/api/uploads/{job_id}/events")  # без Authorization — так и должно быть
+    events = read_sse(f"/api/uploads/{job_id}/events")
     progress = [payload for name, payload in events if name == "progress"]
     completes = [payload for name, payload in events if name == "complete"]
     check(
@@ -1013,8 +986,6 @@ def run_checks() -> None:
     status, body = api("DELETE", f"/api/tasks/{third_task_id}", token=masha_token)
     check("6.23 masha без доступа DELETE задачи -> 404", status == 404, f"код {status}, {body}")
 
-    # --- 7. Удаление участника и выход из комнаты ----------------------
-    # Вторая вкладка petya: при удалении из комнаты должны выйти обе.
     petya_ws2 = ws_connect_token(petya_token)
     hello_petya2 = recv_json(petya_ws2)
     petya_ws2.send(json.dumps({"type": "join", "board_id": board_id}))
@@ -1139,7 +1110,6 @@ def run_checks() -> None:
         f"лишние: {petya_extra} / {petya_extra2}",
     )
 
-    # --- 8. Каскадное удаление доски -----------------------------------
     status, body = api("DELETE", f"/api/boards/{board_id}", token=kolya_token)
     check(
         "8.1 участник без прав владельца удаляет доску -> 403",
@@ -1169,7 +1139,6 @@ def run_checks() -> None:
     kolya_ws.close()
     petya_ws.close()
     petya_ws2.close()
-
 
 def main() -> int:
     """Поднимает сервер, прогоняет проверки и убирает за собой."""
@@ -1206,7 +1175,6 @@ def main() -> int:
         return 1
     print("ИТОГ: все проверки пройдены")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -1,5 +1,3 @@
-// Запросы по задачам доски.
-
 import { api } from './client'
 import type { Task, TaskStatus } from '../types'
 
@@ -7,17 +5,14 @@ export interface TaskInput {
   title: string
   description?: string
   status?: TaskStatus
-  /** id участников доски, которых сразу назначаем исполнителями. */
   assignee_ids?: number[]
 }
 
-/** Поля, которые можно изменить через PATCH. */
 export interface TaskPatch {
   title?: string
   description?: string
   status?: TaskStatus
   position?: number
-  /** [] — снять всех исполнителей, поле не передаём — не менять. */
   assignee_ids?: number[]
 }
 

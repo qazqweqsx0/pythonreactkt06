@@ -1,7 +1,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -87,7 +87,7 @@
 
 .error {
   margin: 0;
-  color: #fca5a5;
+  color: var(--danger-text);
   font-size: 13px;
 }
 
@@ -115,11 +115,11 @@
 
 .deleteButton {
   color: var(--danger);
-  border-color: rgba(248, 113, 113, 0.4);
+  border-color: var(--danger-border);
 }
 
 .deleteButton:hover {
-  background: rgba(248, 113, 113, 0.1);
+  background: var(--danger-soft);
 }
 
 .cancelButton:hover {
@@ -134,7 +134,7 @@
 }
 
 .saveButton:hover:not(:disabled) {
-  background: var(--accent-2, #818cf8);
+  background: var(--accent-2, var(--accent-hover));
 }
 
 .saveButton:disabled,

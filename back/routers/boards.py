@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/boards", tags=["Доски"])
 
-# Один запрос сразу считает задачи, участников и подтягивает имя владельца.
 BOARD_SELECT = """
 SELECT b.id,
        b.title,
@@ -30,11 +29,9 @@ FROM boards b
 JOIN users u ON u.id = b.owner_id
 """
 
-
 def load_board(board_id: int) -> dict[str, Any] | None:
     """Возвращает доску в формате ответа API или None."""
     return fetch_one(BOARD_SELECT + " WHERE b.id = ?", (board_id,))
-
 
 def get_board_or_404(board_id: int) -> dict[str, Any]:
     """Возвращает доску в формате ответа API или бросает 404."""
@@ -42,7 +39,6 @@ def get_board_or_404(board_id: int) -> dict[str, Any]:
     if board is None:
         raise HTTPException(status_code=404, detail="Доска не найдена")
     return board
-
 
 @router.get("", response_model=list[Board])
 def list_boards(current_user: dict[str, Any] = Depends(get_current_user)) -> list[dict[str, Any]]:
@@ -54,7 +50,6 @@ def list_boards(current_user: dict[str, Any] = Depends(get_current_user)) -> lis
         ") ORDER BY b.id DESC",
         (current_user["id"], current_user["id"]),
     )
-
 
 @router.post("", response_model=Board, status_code=201)
 def create_board(
@@ -68,7 +63,6 @@ def create_board(
     )
     return get_board_or_404(board_id)
 
-
 @router.get("/{board_id}", response_model=Board)
 def get_board(
     board_id: int,
@@ -78,7 +72,6 @@ def get_board(
     ensure_board_access(board_id, current_user["id"])
     return get_board_or_404(board_id)
 
-
 @router.delete("/{board_id}", status_code=204)
 def delete_board(
     board_id: int,
@@ -87,7 +80,6 @@ def delete_board(
     """Удаляет доску вместе с задачами, участниками, фото и файлами на диске."""
     ensure_board_owner(board_id, current_user["id"])
 
-    # Список файлов берём до удаления строк, чтобы потом почистить диск.
     photos = fetch_all("SELECT filename, thumb FROM photos WHERE board_id = ?", (board_id,))
     execute(
         "DELETE FROM task_assignees WHERE task_id IN "

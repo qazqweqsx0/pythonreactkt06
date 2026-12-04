@@ -6,9 +6,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Папка back/ — от неё считаем относительные пути из .env.
 BASE_DIR = Path(__file__).resolve().parent
-
 
 class Settings(BaseSettings):
     """Все переменные окружения LiveBoard в одном месте."""
@@ -42,6 +40,5 @@ class Settings(BaseSettings):
         """Абсолютный путь к папке с загруженными файлами."""
         path = Path(self.upload_dir)
         return path if path.is_absolute() else BASE_DIR / path
-
 
 settings = Settings()

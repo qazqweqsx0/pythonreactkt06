@@ -51,7 +51,7 @@
 
 .statusOpen {
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+  box-shadow: 0 0 0 3px transparent;
 }
 
 .statusClosed {
@@ -72,9 +72,9 @@
   margin: 0 0 14px;
   padding: 10px 14px;
   border-radius: 9px;
-  background: rgba(248, 113, 113, 0.1);
-  border: 1px solid rgba(248, 113, 113, 0.35);
-  color: #fca5a5;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
   font-size: 13px;
 }
 
@@ -106,7 +106,7 @@
 
 .columnActive {
   border-color: var(--accent);
-  background: rgba(99, 102, 241, 0.06);
+  background: var(--accent-tint);
 }
 
 .columnHeader {

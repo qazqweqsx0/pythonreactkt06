@@ -1,6 +1,3 @@
-// Профиль: данные аккаунта, список своих досок и уведомления.
-// Два независимых запроса — у каждого своё состояние loading / error / data.
-
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getMe } from '../api/auth'
@@ -25,7 +22,6 @@ export default function ProfilePage() {
 
   const [markError, setMarkError] = useState<string | null>(null)
 
-  // Пока /auth/me не ответил, показываем данные из хранилища.
   const username = profile.state.status === 'success' ? profile.state.data.username : storeUser?.username
   const userId = profile.state.status === 'success' ? profile.state.data.id : storeUser?.id
 
@@ -109,7 +105,7 @@ export default function ProfilePage() {
             onClick={handleMarkAllRead}
             disabled={unread === 0}
           >
-            {unread > 0 ? `прочитать все (${unread})` : 'всё прочитано'}
+            {unread > 0 ? `прочитать все · ${unread}` : 'всё прочитано'}
           </button>
         </div>
 

@@ -52,5 +52,5 @@
 }
 
 .noAssignee {
-  color: #6b7387;
+  color: var(--muted);
 }

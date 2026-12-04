@@ -1,7 +1,3 @@
-// Отдельное WebSocket-соединение для уведомлений.
-// Сервер отправляет событие 'notification' только этому пользователю
-// (targeted), поэтому в комнату входить не нужно.
-
 import { useEffect } from 'react'
 import { WS_URL } from '../api/client'
 import { getNotifications } from '../api/notifications'
@@ -19,14 +15,11 @@ export function useNotificationsSocket(): void {
       return
     }
 
-    // 1. Загружаем то, что накопилось раньше.
     getNotifications()
       .then(setAll)
       .catch(() => {
-        // молча игнорируем: уведомления — не критичная часть интерфейса
       })
 
-    // 2. Подписываемся на новые.
     const socket = new WebSocket(`${WS_URL}/ws?token=${encodeURIComponent(token)}`)
     socket.onmessage = (message: MessageEvent<string>) => {
       try {
@@ -35,7 +28,6 @@ export function useNotificationsSocket(): void {
           add(event.notification)
         }
       } catch {
-        // игнорируем некорректные сообщения
       }
     }
 

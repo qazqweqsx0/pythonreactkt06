@@ -11,10 +11,7 @@
 .code {
   font-size: 88px;
   font-weight: 800;
-  background: linear-gradient(135deg, var(--accent), #a855f7);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 .text {

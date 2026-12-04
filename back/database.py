@@ -11,7 +11,6 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
-# Схема создаётся один раз при старте приложения.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,11 +75,9 @@ CREATE INDEX IF NOT EXISTS idx_members_board ON board_members(board_id);
 CREATE INDEX IF NOT EXISTS idx_assignees_task ON task_assignees(task_id);
 """
 
-
 def utc_now() -> str:
     """Возвращает текущее время в формате ISO-8601 UTC с буквой Z."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
 
 def get_connection() -> sqlite3.Connection:
     """Открывает новое соединение с базой и настраивает строки как словари."""
@@ -88,20 +85,17 @@ def get_connection() -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     return connection
 
-
 def init_db() -> None:
     """Создаёт папку для базы, таблицы и индексы, если их ещё нет."""
     settings.database_file.parent.mkdir(parents=True, exist_ok=True)
     connection = get_connection()
     try:
-        # WAL позволяет читать базу, пока идёт запись.
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA)
         connection.commit()
     finally:
         connection.close()
     logger.info("База данных готова: %s", settings.database_file)
-
 
 def fetch_one(query: str, params: Sequence[Any] = ()) -> dict[str, Any] | None:
     """Выполняет SELECT и возвращает первую строку как словарь."""
@@ -112,7 +106,6 @@ def fetch_one(query: str, params: Sequence[Any] = ()) -> dict[str, Any] | None:
     finally:
         connection.close()
 
-
 def fetch_all(query: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
     """Выполняет SELECT и возвращает все строки как список словарей."""
     connection = get_connection()
@@ -121,7 +114,6 @@ def fetch_all(query: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
     finally:
         connection.close()
-
 
 def execute(query: str, params: Sequence[Any] = ()) -> int:
     """Выполняет INSERT/UPDATE/DELETE, сохраняет изменения и возвращает lastrowid."""

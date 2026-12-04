@@ -17,7 +17,6 @@ from routers.tasks import load_task
 
 router = APIRouter(prefix="/api/boards/{board_id}/members", tags=["Участники доски"])
 
-
 @router.get("", response_model=list[User])
 def list_members(
     board_id: int,
@@ -36,7 +35,6 @@ def list_members(
         (board_id,),
     )
     return ([owner] if owner is not None else []) + members
-
 
 @router.post("", response_model=User, status_code=201)
 async def add_member(
@@ -64,12 +62,10 @@ async def add_member(
             (board_id, user["id"], utc_now()),
         )
     except sqlite3.IntegrityError:
-        # На случай одновременного добавления одного и того же пользователя.
         raise HTTPException(status_code=409, detail="Этот пользователь уже в доске")
     text = f"{current_user['username']} добавил вас в доску «{board['title']}»"
     await notify_user(user["id"], text)
     return user
-
 
 @router.delete("/{user_id}", status_code=204)
 async def remove_member(
@@ -93,9 +89,6 @@ async def remove_member(
         (board_id, user_id),
     )
 
-    # Исполнитель обязан быть участником доски, поэтому снимаем его с задач.
-    # Затронутые задачи пересобираем и рассылаем всем в комнате — интерфейс
-    # остальных участников обновится без перезагрузки.
     changed_task_ids = [
         row["id"]
         for row in fetch_all(

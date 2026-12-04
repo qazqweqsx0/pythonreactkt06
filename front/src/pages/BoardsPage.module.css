@@ -57,9 +57,9 @@
   margin: 0 0 16px;
   padding: 10px 14px;
   border-radius: 9px;
-  background: rgba(248, 113, 113, 0.1);
-  border: 1px solid rgba(248, 113, 113, 0.35);
-  color: #fca5a5;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
   font-size: 13px;
 }
 
@@ -113,14 +113,14 @@
 .cardOwner {
   margin: 0;
   font-size: 12px;
-  color: #6b7387;
+  color: var(--muted);
 }
 
 .deleteButton {
   margin-top: 12px;
   padding: 6px 12px;
   border-radius: 7px;
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  border: 1px solid var(--danger-border);
   background: transparent;
   color: var(--danger);
   font-size: 12px;
@@ -128,5 +128,5 @@
 }
 
 .deleteButton:hover {
-  background: rgba(248, 113, 113, 0.1);
+  background: var(--danger-soft);
 }

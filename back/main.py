@@ -20,12 +20,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-
 def ensure_upload_dirs() -> None:
     """Создаёт папки originals/ и thumbnails/, если их ещё нет."""
     (settings.upload_path / "originals").mkdir(parents=True, exist_ok=True)
     (settings.upload_path / "thumbnails").mkdir(parents=True, exist_ok=True)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -35,10 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("LiveBoard API запущен: CORS %s", settings.cors_origins_list)
     yield
 
-
 app = FastAPI(title="LiveBoard API", version="1.0.0", lifespan=lifespan)
 
-# CORS строго из .env, без захардкоженных адресов.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -47,7 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# StaticFiles проверяет папку при создании, поэтому готовим её заранее.
 ensure_upload_dirs()
 app.mount("/uploads", StaticFiles(directory=settings.upload_path), name="uploads")
 
@@ -58,7 +53,6 @@ app.include_router(photos.router)
 app.include_router(notifications.router)
 app.include_router(members.router)
 app.include_router(ws.router)
-
 
 @app.get("/api/health", tags=["Служебное"])
 def health() -> dict[str, Any]:

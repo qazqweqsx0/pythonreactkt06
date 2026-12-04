@@ -1,5 +1,3 @@
-// Загрузка фотографий: обычный POST + SSE-прогресс обработки на сервере.
-
 import { api, API_URL } from './client'
 import type { Photo } from '../types'
 
@@ -8,10 +6,6 @@ export async function getPhotos(boardId: number): Promise<Photo[]> {
   return data
 }
 
-/**
- * Отправляет файл на сервер и возвращает id задачи (job_id).
- * @param onProgress процент отправки файла (0..100), считает браузер.
- */
 export async function uploadPhoto(
   boardId: number,
   file: File,
@@ -30,10 +24,6 @@ export async function uploadPhoto(
   return data
 }
 
-/**
- * Адрес SSE-потока с прогрессом обработки картинки.
- * EventSource не умеет отправлять заголовки, поэтому этот эндпоинт публичный.
- */
 export function photoProgressUrl(jobId: string): string {
   return `${API_URL}/api/uploads/${jobId}/events`
 }

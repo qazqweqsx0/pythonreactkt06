@@ -1,6 +1,3 @@
-// Вспомогательные функции форматирования дат.
-
-/** 04.12.2026, 13:45 */
 export function formatDateTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) {
@@ -15,7 +12,6 @@ export function formatDateTime(iso: string): string {
   }).format(date)
 }
 
-/** 13:45 */
 export function formatTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) {

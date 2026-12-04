@@ -79,7 +79,7 @@
 }
 
 .removeButton:hover {
-  background: rgba(248, 113, 113, 0.15);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -125,7 +125,7 @@
 
 .error {
   margin: 10px 0 0;
-  color: #fca5a5;
+  color: var(--danger-text);
   font-size: 13px;
 }
 

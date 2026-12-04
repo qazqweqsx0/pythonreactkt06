@@ -1,7 +1,3 @@
-// Модальное окно создания и редактирования задачи.
-// Одна форма используется в двух режимах: создать новую или изменить существующую.
-// Исполнителей можно выбрать несколько — это чекбоксы по участникам доски.
-
 import { useState } from 'react'
 import type { Task, TaskStatus, User } from '../types'
 import { STATUS_TITLES, TASK_STATUSES } from '../types'
@@ -12,26 +8,22 @@ export interface TaskFormValues {
   title: string
   description: string
   status: TaskStatus
-  /** id участников доски, назначенных исполнителями. */
   assigneeIds: number[]
 }
 
 interface TaskModalProps {
   heading: string
   initialValues: TaskFormValues
-  /** Участники доски — из них выбираем исполнителей. */
   users: User[]
   onSubmit: (values: TaskFormValues) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
 }
 
-/** Значения формы по умолчанию для новой задачи в конкретной колонке. */
 export function emptyTaskForm(status: TaskStatus): TaskFormValues {
   return { title: '', description: '', status, assigneeIds: [] }
 }
 
-/** Значения формы для существующей задачи. */
 export function taskToForm(task: Task): TaskFormValues {
   return {
     title: task.title,
@@ -57,7 +49,6 @@ export default function TaskModal({
     setValues((prev) => ({ ...prev, [key]: value }))
   }
 
-  /** Включение/выключение исполнителя в списке. */
   function toggleAssignee(userId: number, checked: boolean) {
     setValues((prev) => ({
       ...prev,
@@ -130,7 +121,7 @@ export default function TaskModal({
             className={styles.textarea}
             value={values.description}
             onChange={(event) => update('description', event.target.value)}
-            placeholder="Детали задачи (необязательно)"
+            placeholder="Детали задачи"
             rows={3}
           />
         </label>
@@ -151,7 +142,7 @@ export default function TaskModal({
         </label>
 
         <fieldset className={styles.assignees}>
-          <legend className={styles.legend}>Исполнители (можно несколько)</legend>
+          <legend className={styles.legend}>Исполнители</legend>
 
           {users.map((user) => (
             <label key={user.id} className={styles.checkboxRow}>

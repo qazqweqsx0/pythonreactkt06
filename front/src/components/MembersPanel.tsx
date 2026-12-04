@@ -1,7 +1,3 @@
-// Участники доски: кто имеет к ней доступ.
-// Доска приватная — владелец добавляет людей по логину и может удалять их.
-// Остальные участники видят только список.
-
 import { useState } from 'react'
 import { getErrorMessage } from '../api/client'
 import { useAuthStore } from '../store/auth'

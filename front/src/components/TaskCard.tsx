@@ -1,6 +1,3 @@
-// Карточка задачи в колонке доски.
-// Исполнителей может быть несколько — показываем их списком.
-
 import type { Task } from '../types'
 import styles from './TaskCard.module.css'
 

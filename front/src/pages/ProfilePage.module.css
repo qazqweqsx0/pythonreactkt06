@@ -125,6 +125,6 @@
 
 .error {
   margin: 0 0 10px;
-  color: #fca5a5;
+  color: var(--danger-text);
   font-size: 13px;
 }

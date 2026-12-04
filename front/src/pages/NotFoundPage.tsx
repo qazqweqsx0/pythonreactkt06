@@ -1,5 +1,3 @@
-// Страница 404 для любого неизвестного адреса.
-
 import { Link } from 'react-router-dom'
 import styles from './NotFoundPage.module.css'
 

@@ -1,7 +1,3 @@
-// Все типы данных приложения в одном месте.
-// Они повторяют Pydantic-схемы бэкенда (см. API.md) — если меняется backend,
-// меняем и эти интерфейсы.
-
 export interface User {
   id: number
   username: string
@@ -14,11 +10,9 @@ export interface Board {
   owner_username: string
   created_at: string
   task_count: number
-  /** Владелец + участники. */
   members_count: number
 }
 
-/** Три фиксированные колонки доски. */
 export type TaskStatus = 'todo' | 'doing' | 'done'
 
 export const TASK_STATUSES: TaskStatus[] = ['todo', 'doing', 'done']
@@ -36,7 +30,6 @@ export interface Task {
   description: string
   status: TaskStatus
   position: number
-  /** Исполнителей может быть несколько (или ни одного). */
   assignees: User[]
   created_at: string
 }
@@ -58,16 +51,10 @@ export interface Notification {
   created_at: string
 }
 
-/** Кадр SSE-прогресса обработки картинки. */
 export interface UploadProgress {
   percent: number
   stage: string
 }
-
-// ---------------------------------------------------------------------------
-// Сообщения WebSocket-соединения (сервер -> клиент), см. раздел «WebSocket».
-// Дискриминированный union: TypeScript сам подскажет допустимые поля.
-// ---------------------------------------------------------------------------
 
 export type ServerEvent =
   | { type: 'hello'; user: User }
