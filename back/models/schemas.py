@@ -66,6 +66,7 @@ class Board(BaseModel):
     owner_username: str
     created_at: str
     task_count: int
+    members_count: int
 
 
 class BoardCreate(BaseModel):
@@ -82,6 +83,20 @@ class BoardCreate(BaseModel):
         return value
 
 
+class MemberCreate(BaseModel):
+    """Тело POST /api/boards/{board_id}/members."""
+
+    username: str
+
+    @field_validator("username")
+    @classmethod
+    def check_username(cls, value: str) -> str:
+        """Не разрешает пустой логин при добавлении участника."""
+        if not value.strip():
+            raise ValueError("Имя пользователя не может быть пустым")
+        return value
+
+
 class Task(BaseModel):
     """Задача в ответах API."""
 
@@ -91,8 +106,7 @@ class Task(BaseModel):
     description: str
     status: TaskStatus
     position: float
-    assignee_id: int | None
-    assignee_username: str | None
+    assignees: list[User]
     created_at: str
 
 
@@ -102,6 +116,7 @@ class TaskCreate(BaseModel):
     title: str
     description: str = ""
     status: TaskStatus = "todo"
+    assignee_ids: list[int] | None = None
 
     @field_validator("title")
     @classmethod
@@ -119,7 +134,7 @@ class TaskUpdate(BaseModel):
     description: str | None = None
     status: TaskStatus | None = None
     position: float | None = None
-    assignee_id: int | None = None
+    assignee_ids: list[int] | None = None
 
 
 class Photo(BaseModel):

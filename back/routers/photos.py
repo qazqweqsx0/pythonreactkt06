@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 from sse_starlette.sse import EventSourceResponse
 
+from access import ensure_board_access
 from config import settings
 from database import execute, fetch_all, fetch_one, utc_now
 from models.schemas import Photo, photo_payload
@@ -42,12 +43,6 @@ SELECT p.id,
 FROM photos p
 JOIN users u ON u.id = p.uploaded_by
 """
-
-
-def ensure_board_exists(board_id: int) -> None:
-    """Бросает 404, если доски с таким id нет."""
-    if fetch_one("SELECT id FROM boards WHERE id = ?", (board_id,)) is None:
-        raise HTTPException(status_code=404, detail="Доска не найдена")
 
 
 def load_photo(photo_id: int) -> dict[str, Any] | None:
@@ -91,8 +86,8 @@ def list_photos(
     board_id: int,
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
-    """Отдаёт фото доски, новые сверху."""
-    ensure_board_exists(board_id)
+    """Отдаёт фото доски, новые сверху (нужен доступ к доске)."""
+    ensure_board_access(board_id, current_user["id"])
     rows = fetch_all(PHOTO_SELECT + " WHERE p.board_id = ? ORDER BY p.id DESC", (board_id,))
     return [photo_payload(row) for row in rows]
 
@@ -104,7 +99,7 @@ async def upload_photo(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Принимает картинку, кладёт оригинал на диск и возвращает job_id."""
-    ensure_board_exists(board_id)
+    ensure_board_access(board_id, current_user["id"])
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Поддерживаются только изображения PNG и JPEG")

@@ -14,6 +14,8 @@ export interface Board {
   owner_username: string
   created_at: string
   task_count: number
+  /** Владелец + участники. */
+  members_count: number
 }
 
 /** Три фиксированные колонки доски. */
@@ -34,8 +36,8 @@ export interface Task {
   description: string
   status: TaskStatus
   position: number
-  assignee_id: number | null
-  assignee_username: string | null
+  /** Исполнителей может быть несколько (или ни одного). */
+  assignees: User[]
   created_at: string
 }
 

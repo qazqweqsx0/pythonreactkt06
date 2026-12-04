@@ -35,10 +35,13 @@
 }
 
 .footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   font-size: 12px;
+}
+
+.assignees {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .assignee {

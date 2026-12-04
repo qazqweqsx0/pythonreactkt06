@@ -1,4 +1,5 @@
 // Карточка задачи в колонке доски.
+// Исполнителей может быть несколько — показываем их списком.
 
 import type { Task } from '../types'
 import styles from './TaskCard.module.css'
@@ -23,8 +24,14 @@ export default function TaskCard({ task, onOpen, onDragStart }: TaskCardProps) {
       {task.description && <p className={styles.description}>{task.description}</p>}
 
       <div className={styles.footer}>
-        {task.assignee_username ? (
-          <span className={styles.assignee}>@{task.assignee_username}</span>
+        {task.assignees.length > 0 ? (
+          <div className={styles.assignees}>
+            {task.assignees.map((user) => (
+              <span key={user.id} className={styles.assignee}>
+                @{user.username}
+              </span>
+            ))}
+          </div>
         ) : (
           <span className={styles.noAssignee}>без исполнителя</span>
         )}

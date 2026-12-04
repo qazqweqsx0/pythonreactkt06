@@ -18,10 +18,11 @@
 ```
 User          { id: number, username: string }
 Board         { id: number, title: string, owner_id: number,
-                owner_username: string, created_at: string, task_count: number }
+                owner_username: string, created_at: string,
+                task_count: number, members_count: number }
 Task          { id: number, board_id: number, title: string, description: string,
                 status: "todo" | "doing" | "done", position: number,
-                assignee_id: number | null, assignee_username: string | null,
+                assignees: User[],          // 0..N исполнителей
                 created_at: string }
 Photo         { id: number, board_id: number, url: string, thumb_url: string,
                 uploaded_by: number, uploaded_by_username: string, created_at: string }
@@ -29,6 +30,22 @@ Notification  { id: number, text: string, is_read: boolean, created_at: string }
 ```
 
 Колонки доски фиксированы: `todo` («Надо сделать»), `doing` («В работе»), `done` («Готово»).
+
+## Права доступа к доске
+
+Доска **приватна**. Доступ есть только у:
+
+* владельца (`boards.owner_id`, он создал доску);
+* пользователей из таблицы `board_members` — их добавляет владелец.
+
+Правила:
+
+* `GET /api/boards` возвращает только доски, где пользователь владелец или участник.
+* Если доски нет **или** нет доступа — всегда `404 {"detail": "Доска не найдена"}`,
+  существование чужой доски не раскрываем.
+* Изменять доску, добавлять/удалять участников может только владелец (`403`).
+* Задачи и фото доски доступны всем участникам (читать и менять).
+* `members_count` = владелец + участники.
 
 ## Аутентификация
 
@@ -51,26 +68,54 @@ Notification  { id: number, text: string, is_read: boolean, created_at: string }
 
 | Метод | Путь | Тело | Ответ |
 |---|---|---|---|
-| GET | `/api/boards` | — | `200 [Board]` (свои и чужие — все) |
-| POST | `/api/boards` | `{title}` | `201 Board` |
+| GET | `/api/boards` | — | `200 [Board]` — только доступные мне |
+| POST | `/api/boards` | `{title}` | `201 Board` (я — владелец) |
 | GET | `/api/boards/{board_id}` | — | `200 Board`, иначе `404` |
 | DELETE | `/api/boards/{board_id}` | — | `204`; только владелец, иначе `403` |
+
+## Участники доски
+
+| Метод | Путь | Тело | Ответ |
+|---|---|---|---|
+| GET | `/api/boards/{board_id}/members` | — | `200 [User]` — владелец + участники (владелец первым) |
+| POST | `/api/boards/{board_id}/members` | `{username}` | `201 User` |
+| DELETE | `/api/boards/{board_id}/members/{user_id}` | — | `204` |
+
+Правила:
+
+* Читать список участников может любой участник доски.
+* Добавлять и удалять — только владелец, иначе `403 {"detail": "Действие доступно только владельцу доски"}`.
+* Добавление: пользователь не найден → `404 {"detail": "Пользователь не найден"}`;
+  уже участник (или владелец) → `409 {"detail": "Этот пользователь уже в доске"}`.
+* Удаление: владельца удалить нельзя → `400 {"detail": "Владельца доски удалить нельзя"}`;
+  нет такого участника → `404 {"detail": "Участник не найден"}`.
+* При добавлении участнику создаётся уведомление и уходит targeted-WS-событие:
+  `«{actor} добавил вас в доску «{title}»»`.
+* При удалении участнику уходит уведомление `«{actor} удалил вас из доски «{title}»»`,
+  а его WebSocket-соединения выходят из комнаты этой доски.
+* Удалённый участник **снимается с исполнителей** задач этой доски (исполнитель обязан
+  быть участником); затронутые задачи рассылаются в комнату как `task_updated`.
 
 ## Задачи
 
 | Метод | Путь | Тело | Ответ |
 |---|---|---|---|
 | GET | `/api/boards/{board_id}/tasks` | — | `200 [Task]`, сортировка по `position` |
-| POST | `/api/boards/{board_id}/tasks` | `{title, description?, status?}` | `201 Task` |
-| PATCH | `/api/tasks/{task_id}` | любое подмножество `{title, description, status, position, assignee_id}` | `200 Task` |
+| POST | `/api/boards/{board_id}/tasks` | `{title, description?, status?, assignee_ids?}` | `201 Task` |
+| PATCH | `/api/tasks/{task_id}` | любое подмножество `{title, description, status, position, assignee_ids}` | `200 Task` |
 | DELETE | `/api/tasks/{task_id}` | — | `204` |
 
 Правила:
 
-* Новая задача: `status` по умолчанию `todo`, `position` = максимум в этой колонке + 1.
-* `assignee_id: null` — снять исполнителя.
-* Если `PATCH` назначает исполнителя, отличного от автора изменения, то **создаётся уведомление** этому пользователю (см. ниже) и ему уходит targeted-WS-событие.
+* Новая задача: `status` по умолчанию `todo`, `position` = максимум в этой колонке + 1,
+  `assignees` = `[]`, если `assignee_ids` не передан.
+* `assignee_ids: []` — снять всех исполнителей; поле не передано — исполнители не меняются.
+* Каждый исполнитель обязан быть участником доски (владелец тоже считается участником),
+  иначе `400 {"detail": "Исполнитель не является участником доски"}`.
+* Каждому **новому** исполнителю (которого не было раньше и который не автор изменения)
+  создаётся уведомление: `«{actor} назначил вам задачу «{title}»»` + targeted-WS-событие.
 * Любое изменение задачи рассылается в комнату доски по WebSocket (см. ниже).
+* Нет доступа к доске задачи → `404`.
 
 ## Фото (загрузка + Pillow + SSE)
 
@@ -78,14 +123,15 @@ Notification  { id: number, text: string, is_read: boolean, created_at: string }
 |---|---|---|---|
 | GET | `/api/boards/{board_id}/photos` | — | `200 [Photo]`, новые сверху |
 | POST | `/api/boards/{board_id}/photos` | `multipart`, поле `file` | `202 {job_id}` |
-| GET | `/api/uploads/{job_id}/events` | — | `text/event-stream` (SSE) |
+| GET | `/api/uploads/{job_id}/events` | — | `text/event-stream` (SSE, **без токена**) |
 
 Шаг 1 — загрузка (`POST`):
 
-* Принять `PNG`/`JPEG`, размер ≤ 5 МБ, картинка должна реально открываться в Pillow.
+* Проверяется доступ к доске (`404`), затем `PNG`/`JPEG`, размер ≤ 5 МБ, картинка должна
+  реально открываться в Pillow.
 * Сохранить оригинал в `uploads/originals/<uuid>.<ext>`.
 * Создать `job_id` (uuid) и запомнить в памяти: `{board_id, path, ext, user_id}`.
-* Ошибки: `400` (не картинка / битый файл / больше 5 МБ), `404` (доска не найдена).
+* Ошибки: `400` (не картинка / битый файл / больше 5 МБ), `404` (доска не найдена/нет доступа).
 
 Шаг 2 — прогресс по SSE (`GET /api/uploads/{job_id}/events`):
 
@@ -103,22 +149,21 @@ event: complete
 data: {"photo": Photo}
 ```
 
-* Генератор реально делает работу между шагами: открывает файл, строит миниатюру 400×400 через Pillow, сохраняет её в `uploads/thumbnails/`.
-* На шаге `complete` запись добавляется в БД и **рассылается в комнату доски**: `{"type": "photo_added", "photo": Photo}`.
+* Генератор реально делает работу между шагами: открывает файл, строит миниатюру 400×400
+  через Pillow, сохраняет её в `uploads/thumbnails/`.
+* На шаге `complete` запись добавляется в БД и **рассылается в комнату доски**:
+  `{"type": "photo_added", "photo": Photo}`.
 * После `complete` поток закрывается сам (`EventSource` у клиента тоже закрываем).
 * Неизвестный `job_id` → `404` **до** открытия потока.
 * `Photo.url` = `/uploads/originals/<file>`, `Photo.thumb_url` = `/uploads/thumbnails/<file>`.
 * Статика: `app.mount("/uploads", StaticFiles(directory=...))`.
 
-## Пользователи и уведомления
+## Уведомления
 
 | Метод | Путь | Ответ |
 |---|---|---|
-| GET | `/api/users` | `200 [User]` (для выбора исполнителя) |
 | GET | `/api/notifications` | `200 [Notification]` — только свои, новые сверху, максимум 50 |
 | POST | `/api/notifications/read` | `204` — отметить все свои прочитанными |
-
-Текст уведомления о назначении: `«{actor} назначил вам задачу «{title}»»`.
 
 ## WebSocket
 
@@ -151,6 +196,8 @@ data: {"photo": Photo}
 
 Правила:
 
+* `join` на доску без доступа → ответ `{"type": "error", "message": "Доска не найдена"}`,
+  в комнату не входим.
 * `task_created` / `task_updated` / `task_deleted` / `photo_added` — всем в комнате доски.
 * `notification` — только конкретному пользователю (targeted), во все его вкладки.
 * `presence` — всем в комнате при входе/выходе участника; `viewers` — уникальные имена, отсортированы.

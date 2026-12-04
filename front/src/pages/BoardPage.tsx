@@ -6,11 +6,11 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getBoard } from '../api/boards'
+import { addBoardMember, getBoard, getBoardMembers, removeBoardMember } from '../api/boards'
 import { getErrorMessage } from '../api/client'
-import { getUsers } from '../api/notifications'
 import { getPhotos } from '../api/photos'
 import { createTask, deleteTask, getTasks, updateTask } from '../api/tasks'
+import MembersPanel from '../components/MembersPanel'
 import PhotoStrip from '../components/PhotoStrip'
 import { ErrorBox, Loader } from '../components/Status'
 import TaskCard from '../components/TaskCard'
@@ -24,7 +24,7 @@ import styles from './BoardPage.module.css'
 type PageState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; board: Board; tasks: Task[]; photos: Photo[] }
+  | { status: 'ready'; board: Board; tasks: Task[]; photos: Photo[]; members: User[] }
 
 /** Какое окно открыто: создание новой задачи или редактирование существующей. */
 type ModalState = { mode: 'create'; status: TaskStatus } | { mode: 'edit'; task: Task }
@@ -36,7 +36,6 @@ export default function BoardPage() {
 
   const [page, setPage] = useState<PageState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
-  const [users, setUsers] = useState<User[]>([])
   const [modal, setModal] = useState<ModalState | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [draggedTaskId, setDraggedTaskId] = useState<number | null>(null)
@@ -52,10 +51,10 @@ export default function BoardPage() {
     let cancelled = false
     setPage({ status: 'loading' })
 
-    Promise.all([getBoard(boardId), getTasks(boardId), getPhotos(boardId)])
-      .then(([board, tasks, photos]) => {
+    Promise.all([getBoard(boardId), getTasks(boardId), getPhotos(boardId), getBoardMembers(boardId)])
+      .then(([board, tasks, photos, members]) => {
         if (!cancelled) {
-          setPage({ status: 'ready', board, tasks, photos })
+          setPage({ status: 'ready', board, tasks, photos, members })
         }
       })
       .catch((error: unknown) => {
@@ -69,15 +68,14 @@ export default function BoardPage() {
     }
   }, [boardId, isValidId, reloadKey])
 
-  // Список пользователей нужен для выбора исполнителя.
-  useEffect(() => {
-    getUsers()
-      .then(setUsers)
-      .catch(() => setUsers([]))
-  }, [])
-
   // --- Живые события доски ---------------------------------------------------
   function handleSocketEvent(event: ServerEvent) {
+    // Сервер отказал во входе в комнату (например, доступ к доске отозвали).
+    if (event.type === 'error') {
+      setActionError(event.message)
+      return
+    }
+
     setPage((previous) => {
       if (previous.status !== 'ready') {
         return previous
@@ -152,18 +150,15 @@ export default function BoardPage() {
     setActionError(null)
 
     if (modal.mode === 'create') {
-      const created = await createTask(boardId, {
-        title: values.title,
-        description: values.description,
-        status: values.status,
-      })
-      applyTask(created)
-
-      // Исполнителя назначаем отдельным запросом — сервер пришлёт ему
-      // персональное уведомление.
-      if (values.assigneeId !== null) {
-        applyTask(await updateTask(created.id, { assignee_id: values.assigneeId }))
-      }
+      // Исполнителей передаём сразу в одном запросе — сервер уведомит их сам.
+      applyTask(
+        await createTask(boardId, {
+          title: values.title,
+          description: values.description,
+          status: values.status,
+          assignee_ids: values.assigneeIds,
+        }),
+      )
       return
     }
 
@@ -172,7 +167,7 @@ export default function BoardPage() {
         title: values.title,
         description: values.description,
         status: values.status,
-        assignee_id: values.assigneeId,
+        assignee_ids: values.assigneeIds,
       }),
     )
   }
@@ -188,6 +183,23 @@ export default function BoardPage() {
         ? { ...previous, tasks: previous.tasks.filter((task) => task.id !== taskId) }
         : previous,
     )
+  }
+
+  /** Обновление списка участников локально. */
+  function applyMembers(members: User[]) {
+    setPage((previous) => (previous.status === 'ready' ? { ...previous, members } : previous))
+  }
+
+  /** Владелец добавляет участника по логину. */
+  async function handleAddMember(username: string) {
+    await addBoardMember(boardId, username)
+    applyMembers(await getBoardMembers(boardId))
+  }
+
+  /** Владелец удаляет участника. */
+  async function handleRemoveMember(userId: number) {
+    await removeBoardMember(boardId, userId)
+    applyMembers(await getBoardMembers(boardId))
   }
 
   // --- Отрисовка -------------------------------------------------------------
@@ -206,7 +218,7 @@ export default function BoardPage() {
     )
   }
 
-  const { board, tasks, photos } = page
+  const { board, tasks, photos, members } = page
 
   const socketLabel = {
     connecting: 'подключаемся…',
@@ -224,7 +236,8 @@ export default function BoardPage() {
         <div>
           <h1 className={styles.boardTitle}>{board.title}</h1>
           <p className={styles.boardMeta}>
-            владелец: {board.owner_username} · задач: {tasks.length} · вложений: {photos.length}
+            владелец: {board.owner_username} · участников: {members.length} · задач: {tasks.length} ·
+            вложений: {photos.length}
           </p>
         </div>
 
@@ -242,6 +255,13 @@ export default function BoardPage() {
       </div>
 
       {actionError && <p className={styles.actionError}>{actionError}</p>}
+
+      <MembersPanel
+        board={board}
+        members={members}
+        onAdd={handleAddMember}
+        onRemove={handleRemoveMember}
+      />
 
       <div className={styles.columns}>
         {TASK_STATUSES.map((status) => {
@@ -295,7 +315,7 @@ export default function BoardPage() {
           key={modal.mode === 'create' ? `create-${modal.status}` : `edit-${modal.task.id}`}
           heading={modal.mode === 'create' ? `Новая задача — ${STATUS_TITLES[modal.status]}` : 'Изменить задачу'}
           initialValues={modal.mode === 'create' ? emptyTaskForm(modal.status) : taskToForm(modal.task)}
-          users={users}
+          users={members}
           onSubmit={handleModalSubmit}
           onDelete={modal.mode === 'edit' ? handleModalDelete : undefined}
           onClose={() => setModal(null)}

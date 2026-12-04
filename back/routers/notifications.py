@@ -6,8 +6,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Response
 
-from database import execute, fetch_all
+from database import execute, fetch_all, fetch_one, utc_now
 from models.schemas import Notification, notification_payload
+from realtime.manager import manager
 from routers.auth import get_current_user
 
 router = APIRouter(prefix="/api/notifications", tags=["Уведомления"])
@@ -34,3 +35,20 @@ def mark_all_read(current_user: dict[str, Any] = Depends(get_current_user)) -> R
         (current_user["id"],),
     )
     return Response(status_code=204)
+
+
+async def notify_user(user_id: int, text: str) -> None:
+    """Создаёт уведомление и отправляет его во все вкладки пользователя."""
+    notification_id = execute(
+        "INSERT INTO notifications (user_id, text, is_read, created_at) VALUES (?, ?, 0, ?)",
+        (user_id, text, utc_now()),
+    )
+    notification = fetch_one(
+        "SELECT id, text, is_read, created_at FROM notifications WHERE id = ?",
+        (notification_id,),
+    )
+    if notification is not None:
+        await manager.send_to_user(
+            user_id,
+            {"type": "notification", "notification": notification_payload(notification)},
+        )

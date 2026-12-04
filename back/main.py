@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from config import settings
 from database import fetch_one, init_db
-from routers import auth, boards, notifications, photos, tasks, users, ws
+from routers import auth, boards, members, notifications, photos, tasks, ws
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,7 +56,7 @@ app.include_router(boards.router)
 app.include_router(tasks.router)
 app.include_router(photos.router)
 app.include_router(notifications.router)
-app.include_router(users.router)
+app.include_router(members.router)
 app.include_router(ws.router)
 
 

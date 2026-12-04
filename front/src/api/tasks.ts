@@ -7,6 +7,8 @@ export interface TaskInput {
   title: string
   description?: string
   status?: TaskStatus
+  /** id участников доски, которых сразу назначаем исполнителями. */
+  assignee_ids?: number[]
 }
 
 /** Поля, которые можно изменить через PATCH. */
@@ -15,7 +17,8 @@ export interface TaskPatch {
   description?: string
   status?: TaskStatus
   position?: number
-  assignee_id?: number | null
+  /** [] — снять всех исполнителей, поле не передаём — не менять. */
+  assignee_ids?: number[]
 }
 
 export async function getTasks(boardId: number): Promise<Task[]> {

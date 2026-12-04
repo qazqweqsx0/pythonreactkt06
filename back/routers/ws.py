@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from access import has_access
 from database import fetch_one
 from realtime.manager import Client, manager
 from security import decode_token
@@ -51,7 +52,7 @@ async def handle_message(client: Client, raw: str) -> None:
                 {"type": "error", "message": "Некорректный board_id"}
             )
             return
-        if fetch_one("SELECT id FROM boards WHERE id = ?", (board_id,)) is None:
+        if not has_access(board_id, client.user_id):
             await client.websocket.send_json({"type": "error", "message": "Доска не найдена"})
             return
 

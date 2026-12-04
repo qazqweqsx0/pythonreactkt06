@@ -1,5 +1,6 @@
 // Модальное окно создания и редактирования задачи.
 // Одна форма используется в двух режимах: создать новую или изменить существующую.
+// Исполнителей можно выбрать несколько — это чекбоксы по участникам доски.
 
 import { useState } from 'react'
 import type { Task, TaskStatus, User } from '../types'
@@ -11,12 +12,14 @@ export interface TaskFormValues {
   title: string
   description: string
   status: TaskStatus
-  assigneeId: number | null
+  /** id участников доски, назначенных исполнителями. */
+  assigneeIds: number[]
 }
 
 interface TaskModalProps {
   heading: string
   initialValues: TaskFormValues
+  /** Участники доски — из них выбираем исполнителей. */
   users: User[]
   onSubmit: (values: TaskFormValues) => Promise<void>
   onDelete?: () => Promise<void>
@@ -25,7 +28,7 @@ interface TaskModalProps {
 
 /** Значения формы по умолчанию для новой задачи в конкретной колонке. */
 export function emptyTaskForm(status: TaskStatus): TaskFormValues {
-  return { title: '', description: '', status, assigneeId: null }
+  return { title: '', description: '', status, assigneeIds: [] }
 }
 
 /** Значения формы для существующей задачи. */
@@ -34,7 +37,7 @@ export function taskToForm(task: Task): TaskFormValues {
     title: task.title,
     description: task.description,
     status: task.status,
-    assigneeId: task.assignee_id,
+    assigneeIds: task.assignees.map((user) => user.id),
   }
 }
 
@@ -52,6 +55,16 @@ export default function TaskModal({
 
   function update<K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }))
+  }
+
+  /** Включение/выключение исполнителя в списке. */
+  function toggleAssignee(userId: number, checked: boolean) {
+    setValues((prev) => ({
+      ...prev,
+      assigneeIds: checked
+        ? [...prev.assigneeIds, userId]
+        : prev.assigneeIds.filter((id) => id !== userId),
+    }))
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -122,40 +135,35 @@ export default function TaskModal({
           />
         </label>
 
-        <div className={styles.row}>
-          <label className={styles.label}>
-            Колонка
-            <select
-              className={styles.input}
-              value={values.status}
-              onChange={(event) => update('status', event.target.value as TaskStatus)}
-            >
-              {TASK_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {STATUS_TITLES[status]}
-                </option>
-              ))}
-            </select>
-          </label>
+        <label className={styles.label}>
+          Колонка
+          <select
+            className={styles.input}
+            value={values.status}
+            onChange={(event) => update('status', event.target.value as TaskStatus)}
+          >
+            {TASK_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {STATUS_TITLES[status]}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          <label className={styles.label}>
-            Исполнитель
-            <select
-              className={styles.input}
-              value={values.assigneeId === null ? '' : String(values.assigneeId)}
-              onChange={(event) =>
-                update('assigneeId', event.target.value === '' ? null : Number(event.target.value))
-              }
-            >
-              <option value="">— не назначен —</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.username}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <fieldset className={styles.assignees}>
+          <legend className={styles.legend}>Исполнители (можно несколько)</legend>
+
+          {users.map((user) => (
+            <label key={user.id} className={styles.checkboxRow}>
+              <input
+                type="checkbox"
+                checked={values.assigneeIds.includes(user.id)}
+                onChange={(event) => toggleAssignee(user.id, event.target.checked)}
+              />
+              <span>@{user.username}</span>
+            </label>
+          ))}
+        </fieldset>
 
         {error && <p className={styles.error}>{error}</p>}
 

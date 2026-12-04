@@ -51,6 +51,23 @@ class ConnectionManager:
         """Возвращает уникальные имена участников комнаты по алфавиту."""
         return sorted({client.username for client in self.clients if client.board_id == board_id})
 
+    async def leave_board_for_user(self, board_id: int, user_id: int) -> None:
+        """Выводит все вкладки пользователя из комнаты доски и обновляет presence."""
+        removed = False
+        for client in self.clients:
+            if client.board_id == board_id and client.user_id == user_id:
+                client.board_id = None
+                removed = True
+        if removed:
+            await self.broadcast_to_board(
+                board_id,
+                {
+                    "type": "presence",
+                    "board_id": board_id,
+                    "viewers": self.viewers(board_id),
+                },
+            )
+
     async def send_to_user(self, user_id: int, message: dict[str, Any]) -> None:
         """Отправляет сообщение во все вкладки одного пользователя."""
         clients = [client for client in self.clients if client.user_id == user_id]

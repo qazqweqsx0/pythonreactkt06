@@ -98,9 +98,11 @@ export default function BoardsPage() {
                 <Link to={`/boards/${board.id}`} className={styles.cardLink}>
                   <h3 className={styles.cardTitle}>{board.title}</h3>
                   <p className={styles.cardMeta}>
-                    {board.task_count} задач · создана {formatDateTime(board.created_at)}
+                    {board.task_count} задач · участников: {board.members_count}
                   </p>
-                  <p className={styles.cardOwner}>владелец: {board.owner_username}</p>
+                  <p className={styles.cardOwner}>
+                    владелец: {board.owner_username} · {formatDateTime(board.created_at)}
+                  </p>
                 </Link>
 
                 {board.owner_id === user?.id && (

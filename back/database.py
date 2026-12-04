@@ -27,6 +27,14 @@ CREATE TABLE IF NOT EXISTS boards (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS board_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    added_at TEXT NOT NULL,
+    UNIQUE(board_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     board_id INTEGER NOT NULL,
@@ -34,8 +42,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     description TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'todo',
     position REAL NOT NULL DEFAULT 0,
-    assignee_id INTEGER,
     created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS task_assignees (
+    task_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (task_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS photos (
@@ -59,6 +72,8 @@ CREATE INDEX IF NOT EXISTS idx_tasks_board ON tasks(board_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_board_status ON tasks(board_id, status);
 CREATE INDEX IF NOT EXISTS idx_photos_board ON photos(board_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_members_board ON board_members(board_id);
+CREATE INDEX IF NOT EXISTS idx_assignees_task ON task_assignees(task_id);
 """
 
 
