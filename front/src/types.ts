@@ -31,12 +31,14 @@ export interface Task {
   status: TaskStatus
   position: number
   assignees: User[]
+  attachments: Photo[]
   created_at: string
 }
 
 export interface Photo {
   id: number
   board_id: number
+  task_id: number | null
   url: string
   thumb_url: string
   uploaded_by: number
@@ -64,5 +66,6 @@ export type ServerEvent =
   | { type: 'task_updated'; task: Task }
   | { type: 'task_deleted'; task_id: number }
   | { type: 'photo_added'; photo: Photo }
+  | { type: 'photo_removed'; photo_id: number }
   | { type: 'notification'; notification: Notification }
   | { type: 'error'; message: string }

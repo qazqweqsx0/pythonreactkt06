@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { fileUrl, getErrorMessage } from '../api/client'
-import { photoProgressUrl, uploadPhoto } from '../api/photos'
+import { fileUrl } from '../api/client'
+import { uploadBoardPhoto } from '../api/photos'
+import { useImageUpload } from '../hooks/useImageUpload'
 import { formatTime } from '../lib/format'
-import type { Photo, UploadProgress } from '../types'
+import type { Photo } from '../types'
 import styles from './PhotoStrip.module.css'
 
 interface PhotoStripProps {
@@ -13,71 +13,47 @@ interface PhotoStripProps {
 }
 
 export default function PhotoStrip({ boardId, photos, onUploaded }: PhotoStripProps) {
-  const [uploading, setUploading] = useState(false)
-  const [uploadPercent, setUploadPercent] = useState(0)
-  const [progress, setProgress] = useState<UploadProgress | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  const upload = useImageUpload(
+    (file, onProgress) => uploadBoardPhoto(boardId, file, onProgress),
+    onUploaded,
+  )
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file) {
-      return
-    }
-
-    setError(null)
-    setUploading(true)
-    setUploadPercent(0)
-    setProgress(null)
-
-    try {
-      const { job_id } = await uploadPhoto(boardId, file, setUploadPercent)
-      const photo = await waitForProcessing(job_id, setProgress)
-      onUploaded(photo)
-    } catch (uploadError) {
-      setError(getErrorMessage(uploadError))
-    } finally {
-      setUploading(false)
-      setProgress(null)
-      setUploadPercent(0)
+    if (file) {
+      upload.start(file)
     }
   }
-
-  const percent = progress ? 50 + Math.round(progress.percent / 2) : Math.round(uploadPercent / 2)
-  const stage = progress
-    ? progress.stage
-    : uploading
-      ? 'Отправляем файл на сервер'
-      : ''
 
   return (
     <section className={styles.strip}>
       <div className={styles.header}>
-        <h3 className={styles.heading}>Вложения</h3>
+        <h3 className={styles.heading}>Вложения доски</h3>
+
         <label className={styles.uploadLabel}>
-          {uploading ? 'Загрузка…' : '+ Загрузить картинку'}
+          {upload.uploading ? 'Загрузка…' : '+ Загрузить картинку'}
           <input
             type="file"
             accept="image/png,image/jpeg"
             className={styles.fileInput}
             onChange={handleFileChange}
-            disabled={uploading}
+            disabled={upload.uploading}
           />
         </label>
       </div>
 
-      {uploading && (
+      {upload.uploading && (
         <div className={styles.progressBlock}>
           <div className={styles.bar}>
-            <div className={styles.barFill} style={{ width: `${percent}%` }} />
+            <div className={styles.barFill} style={{ width: `${upload.percent}%` }} />
           </div>
           <span className={styles.progressText}>
-            {percent}% — {stage}
+            {upload.percent}% — {upload.stage}
           </span>
         </div>
       )}
 
-      {error && <p className={styles.error}>{error}</p>}
+      {upload.error && <p className={styles.error}>{upload.error}</p>}
 
       {photos.length === 0 ? (
         <p className={styles.empty}>Пока нет вложений. Загрузите PNG или JPEG до 5 МБ.</p>
@@ -97,28 +73,4 @@ export default function PhotoStrip({ boardId, photos, onUploaded }: PhotoStripPr
       )}
     </section>
   )
-}
-
-function waitForProcessing(
-  jobId: string,
-  onProgress: (progress: UploadProgress) => void,
-): Promise<Photo> {
-  return new Promise((resolve, reject) => {
-    const source = new EventSource(photoProgressUrl(jobId))
-
-    source.addEventListener('progress', (event) => {
-      onProgress(JSON.parse((event as MessageEvent<string>).data) as UploadProgress)
-    })
-
-    source.addEventListener('complete', (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as { photo: Photo }
-      source.close()
-      resolve(data.photo)
-    })
-
-    source.onerror = () => {
-      source.close()
-      reject(new Error('Соединение с сервером прервано во время обработки картинки'))
-    }
-  })
 }

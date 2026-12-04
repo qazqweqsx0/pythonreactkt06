@@ -986,6 +986,216 @@ def run_checks() -> None:
     status, body = api("DELETE", f"/api/tasks/{third_task_id}", token=masha_token)
     check("6.23 masha без доступа DELETE задачи -> 404", status == 404, f"код {status}, {body}")
 
+    drain(petya_ws, duration=0.3)
+
+    status, attachment_task = api(
+        "POST",
+        f"/api/boards/{board_id}/tasks",
+        token=vasya_token,
+        payload={"title": "Задача с вложением"},
+    )
+    attachment_task_id = attachment_task["id"] if isinstance(attachment_task, dict) else -1
+    wait_for(petya_ws, "task_created")
+    wait_for(kolya_ws, "task_created")
+    wait_for(vasya_ws, "task_created")
+    check(
+        "6.24 задача для вложений создана -> 201, attachments=[]",
+        status == 201 and attachment_task.get("attachments") == [],
+        f"код {status}, {attachment_task}",
+    )
+
+    status, task_job = post_file(
+        f"/api/tasks/{attachment_task_id}/photos",
+        petya_token,
+        "task_photo.png",
+        png_bytes,
+        "image/png",
+    )
+    task_job_id = task_job["job_id"] if isinstance(task_job, dict) else ""
+    check(
+        "6.25 POST /api/tasks/{id}/photos -> 202 и job_id",
+        status == 202 and bool(task_job_id),
+        f"код {status}, {task_job}",
+    )
+    task_events = read_sse(f"/api/uploads/{task_job_id}/events")
+    task_progress = [payload for name, payload in task_events if name == "progress"]
+    task_completes = [payload for name, payload in task_events if name == "complete"]
+    task_photo = task_completes[0]["photo"] if task_completes else {}
+    check(
+        "6.26 SSE вложения: progress 20/55/85 и complete.photo.task_id == id",
+        [item.get("percent") for item in task_progress] == [20, 55, 85]
+        and len(task_completes) == 1
+        and task_photo.get("task_id") == attachment_task_id
+        and task_photo.get("board_id") == board_id,
+        repr(task_events),
+    )
+    updated_vasya_attachment = wait_for(vasya_ws, "task_updated")
+    updated_petya_attachment = wait_for(petya_ws, "task_updated")
+    updated_kolya_attachment = wait_for(kolya_ws, "task_updated")
+    attachment_extras_vasya = drain(vasya_ws, duration=0.5)
+    attachment_extras_petya = drain(petya_ws, duration=0.3)
+    attachment_extras_kolya = drain(kolya_ws, duration=0.3)
+    check(
+        "6.27 в комнату пришёл task_updated с вложением, photo_added нет",
+        updated_vasya_attachment is not None
+        and updated_petya_attachment is not None
+        and updated_kolya_attachment is not None
+        and any(
+            item.get("id") == task_photo.get("id")
+            for item in updated_vasya_attachment.get("task", {}).get("attachments", [])
+        )
+        and all(
+            message.get("type") != "photo_added"
+            for message in attachment_extras_vasya
+            + attachment_extras_petya
+            + attachment_extras_kolya
+        ),
+        f"{updated_vasya_attachment} / лишние: {attachment_extras_vasya}",
+    )
+
+    status, board_photos_without_task = api(
+        "GET", f"/api/boards/{board_id}/photos", token=petya_token
+    )
+    check(
+        "6.28 GET /api/boards/{id}/photos не содержит вложение задачи",
+        status == 200
+        and all(item["id"] != task_photo.get("id") for item in board_photos_without_task),
+        f"код {status}, {board_photos_without_task}",
+    )
+    status, tasks_with_attachment = api(
+        "GET", f"/api/boards/{board_id}/tasks", token=petya_token
+    )
+    attached_task: dict[str, Any] = {}
+    if isinstance(tasks_with_attachment, list):
+        for item in tasks_with_attachment:
+            if item.get("id") == attachment_task_id:
+                attached_task = item
+    check(
+        "6.29 GET задач содержит вложение в attachments",
+        status == 200
+        and any(
+            item.get("id") == task_photo.get("id")
+            for item in attached_task.get("attachments", [])
+        ),
+        f"код {status}, {attached_task}",
+    )
+
+    status, body = post_file(
+        f"/api/tasks/{attachment_task_id}/photos",
+        masha_token,
+        "photo.png",
+        png_bytes,
+        "image/png",
+    )
+    check(
+        "6.30 masha без доступа POST вложение задачи -> 404",
+        status == 404,
+        f"код {status}, {body}",
+    )
+    status, body = api("DELETE", f"/api/photos/{task_photo.get('id')}", token=masha_token)
+    check("6.31 masha без доступа DELETE фото -> 404", status == 404, f"код {status}, {body}")
+
+    status, _ = api("DELETE", f"/api/photos/{task_photo.get('id')}", token=petya_token)
+    deleted_task_update_vasya = wait_for(vasya_ws, "task_updated")
+    wait_for(petya_ws, "task_updated")
+    wait_for(kolya_ws, "task_updated")
+    check(
+        "6.32 DELETE /api/photos/{id} -> 204 и task_updated без вложения",
+        status == 204
+        and deleted_task_update_vasya is not None
+        and deleted_task_update_vasya.get("task", {}).get("id") == attachment_task_id
+        and deleted_task_update_vasya.get("task", {}).get("attachments") == [],
+        f"код {status}, {deleted_task_update_vasya}",
+    )
+    status_original, _, _ = raw_request("GET", task_photo.get("url", "/missing"))
+    status_thumb, _, _ = raw_request("GET", task_photo.get("thumb_url", "/missing"))
+    check(
+        "6.33 файлы удалённого вложения задачи -> 404",
+        status_original == 404 and status_thumb == 404,
+        f"оригинал {status_original}, миниатюра {status_thumb}",
+    )
+
+    status, second_job = post_file(
+        f"/api/tasks/{attachment_task_id}/photos",
+        vasya_token,
+        "second.png",
+        png_bytes,
+        "image/png",
+    )
+    second_job_id = second_job["job_id"] if isinstance(second_job, dict) else ""
+    second_events = read_sse(f"/api/uploads/{second_job_id}/events")
+    second_photo = next(
+        (payload["photo"] for name, payload in second_events if name == "complete"),
+        {},
+    )
+    wait_for(vasya_ws, "task_updated")
+    wait_for(petya_ws, "task_updated")
+    wait_for(kolya_ws, "task_updated")
+    check(
+        "6.34 второе вложение задачи загружено и разослано",
+        status == 202 and second_photo.get("task_id") == attachment_task_id,
+        f"код {status}, {second_photo}",
+    )
+
+    status, _ = api("DELETE", f"/api/tasks/{attachment_task_id}", token=vasya_token)
+    deleted_attachment_task_vasya = wait_for(vasya_ws, "task_deleted")
+    wait_for(petya_ws, "task_deleted")
+    wait_for(kolya_ws, "task_deleted")
+    check(
+        "6.35 DELETE задачи с вложением -> 204 и task_deleted",
+        status == 204
+        and deleted_attachment_task_vasya is not None
+        and deleted_attachment_task_vasya.get("task_id") == attachment_task_id,
+        f"код {status}, {deleted_attachment_task_vasya}",
+    )
+    status_original, _, _ = raw_request("GET", second_photo.get("url", "/missing"))
+    status_thumb, _, _ = raw_request("GET", second_photo.get("thumb_url", "/missing"))
+    status, tasks_after_delete = api(
+        "GET", f"/api/boards/{board_id}/tasks", token=vasya_token
+    )
+    check(
+        "6.36 удаление задачи убрало файлы вложения с диска",
+        status_original == 404 and status_thumb == 404,
+        f"оригинал {status_original}, миниатюра {status_thumb}",
+    )
+    check(
+        "6.37 удалённой задачи с вложением нет в списке",
+        status == 200 and all(item["id"] != attachment_task_id for item in tasks_after_delete),
+        f"код {status}",
+    )
+
+    status, board_job = post_file(
+        f"/api/boards/{board_id}/photos",
+        petya_token,
+        "board_photo.png",
+        png_bytes,
+        "image/png",
+    )
+    board_job_id = board_job["job_id"] if isinstance(board_job, dict) else ""
+    board_events = read_sse(f"/api/uploads/{board_job_id}/events")
+    board_photo = next(
+        (payload["photo"] for name, payload in board_events if name == "complete"),
+        {},
+    )
+    wait_for(vasya_ws, "photo_added")
+    wait_for(petya_ws, "photo_added")
+    wait_for(kolya_ws, "photo_added")
+    status, _ = api("DELETE", f"/api/photos/{board_photo.get('id')}", token=petya_token)
+    removed_vasya = wait_for(vasya_ws, "photo_removed")
+    removed_petya = wait_for(petya_ws, "photo_removed")
+    removed_kolya = wait_for(kolya_ws, "photo_removed")
+    status_original, _, _ = raw_request("GET", board_photo.get("url", "/missing"))
+    check(
+        "6.38 DELETE вложения доски -> 204, photo_removed в комнату, файл удалён",
+        status == 204
+        and removed_vasya is not None
+        and removed_petya is not None
+        and removed_kolya is not None
+        and removed_vasya.get("photo_id") == board_photo.get("id")
+        and status_original == 404,
+        f"код {status}, {removed_vasya}",
+    )
+
     petya_ws2 = ws_connect_token(petya_token)
     hello_petya2 = recv_json(petya_ws2)
     petya_ws2.send(json.dumps({"type": "join", "board_id": board_id}))
@@ -1012,6 +1222,8 @@ def run_checks() -> None:
     )
     remove_notification = wait_for(petya_ws, "notification")
     remove_notification2 = wait_for(petya_ws2, "notification")
+    removed_task_update_vasya = wait_for(vasya_ws, "task_updated")
+    removed_task_update_kolya = wait_for(kolya_ws, "task_updated")
     removed_presence_vasya = wait_for(vasya_ws, "presence")
     removed_presence_kolya = wait_for(kolya_ws, "presence")
     petya_extra = drain(petya_ws, duration=0.8)
@@ -1028,7 +1240,15 @@ def run_checks() -> None:
         f"код {status}, {remove_notification} / {remove_notification2}",
     )
     check(
-        "7.3 обе вкладки petya вышли из комнаты: presence только остальным",
+        "7.3 удалённый участник снят с исполнителей: task_updated в комнате",
+        removed_task_update_vasya is not None
+        and removed_task_update_vasya.get("task", {}).get("id") == fourth_task_id
+        and removed_task_update_vasya.get("task", {}).get("assignees") == []
+        and removed_task_update_kolya is not None,
+        f"{removed_task_update_vasya} / {removed_task_update_kolya}",
+    )
+    check(
+        "7.4 обе вкладки petya вышли из комнаты: presence только остальным",
         all(item.get("type") != "presence" for item in petya_extra)
         and all(item.get("type") != "presence" for item in petya_extra2)
         and removed_presence_vasya is not None
@@ -1037,12 +1257,12 @@ def run_checks() -> None:
         f"лишние: {petya_extra} / {petya_extra2} / {removed_presence_vasya}",
     )
     status, _ = api("GET", f"/api/boards/{board_id}", token=petya_token)
-    check("7.4 после удаления GET доски petya -> 404", status == 404, f"код {status}")
+    check("7.5 после удаления GET доски petya -> 404", status == 404, f"код {status}")
     status, _ = api("GET", f"/api/boards/{board_id}/tasks", token=petya_token)
-    check("7.5 после удаления GET задач petya -> 404", status == 404, f"код {status}")
+    check("7.6 после удаления GET задач petya -> 404", status == 404, f"код {status}")
     status, petya_boards = api("GET", "/api/boards", token=petya_token)
     check(
-        "7.6 доска пропала из списка petya",
+        "7.7 доска пропала из списка petya",
         status == 200 and all(item["id"] != board_id for item in petya_boards),
         repr(petya_boards),
     )
@@ -1053,7 +1273,7 @@ def run_checks() -> None:
     join_extra = drain(petya_ws, duration=0.5)
     join_extra2 = drain(petya_ws2, duration=0.5)
     check(
-        "7.7 повторный WS join из обеих вкладок petya -> error без joined/presence",
+        "7.8 повторный WS join из обеих вкладок petya -> error без joined/presence",
         join_denied is not None
         and join_denied2 is not None
         and all(item.get("type") not in {"joined", "presence"} for item in join_extra)
@@ -1072,7 +1292,7 @@ def run_checks() -> None:
     petya_extra = drain(petya_ws, duration=1.0)
     petya_extra2 = drain(petya_ws2, duration=0.5)
     check(
-        "7.8 новая задача приходит только участникам, обе вкладки petya её не получают",
+        "7.9 новая задача приходит только участникам, обе вкладки petya её не получают",
         status == 201
         and created_vasya is not None
         and created_kolya is not None
@@ -1090,7 +1310,7 @@ def run_checks() -> None:
     petya_extra = drain(petya_ws, duration=0.8)
     petya_extra2 = drain(petya_ws2, duration=0.4)
     check(
-        "7.9 presence новой вкладки vasya виден в комнате, но не вкладкам petya",
+        "7.10 presence новой вкладки vasya виден в комнате, но не вкладкам petya",
         joined_vasya2 is not None
         and presence_vasya2 is not None
         and presence_kolya2 is not None
@@ -1104,7 +1324,7 @@ def run_checks() -> None:
     petya_extra = drain(petya_ws, duration=0.8)
     petya_extra2 = drain(petya_ws2, duration=0.4)
     check(
-        "7.10 выход вкладки vasya не шлёт presence вкладкам petya",
+        "7.11 выход вкладки vasya не шлёт presence вкладкам petya",
         all(item.get("type") != "presence" for item in petya_extra)
         and all(item.get("type") != "presence" for item in petya_extra2),
         f"лишние: {petya_extra} / {petya_extra2}",

@@ -10,16 +10,43 @@
   --accent-hover: #275a49;
   --accent-soft: #e6efe9;
   --accent-tint: rgba(47, 107, 87, 0.06);
+  --on-accent: #ffffff;
   --danger: #a63f36;
   --danger-soft: #fbeeec;
   --danger-border: #eed4d0;
   --danger-text: #8d3a31;
   --ok: #2f6b57;
   --overlay: rgba(35, 33, 30, 0.42);
+  --scrollbar: #d8d4ca;
   --radius: 8px;
   --shadow: 0 1px 2px rgba(35, 33, 30, 0.05), 0 6px 20px rgba(35, 33, 30, 0.06);
 
   color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #191815;
+  --panel: #22211d;
+  --panel-2: #2a2925;
+  --border: #383630;
+  --border-strong: #4a4740;
+  --text: #ece8df;
+  --muted: #a29b8e;
+  --accent: #74b495;
+  --accent-hover: #86c5a6;
+  --accent-soft: #26332b;
+  --accent-tint: rgba(116, 180, 149, 0.08);
+  --on-accent: #10241a;
+  --danger: #d47d72;
+  --danger-soft: #33231f;
+  --danger-border: #4b2f2a;
+  --danger-text: #e6a096;
+  --ok: #74b495;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --scrollbar: #3a3830;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  color-scheme: dark;
 }
 
 * {
@@ -40,6 +67,7 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 h1,
@@ -73,7 +101,7 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8d4ca;
+  background: var(--scrollbar);
   border-radius: 8px;
 }
 

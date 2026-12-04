@@ -98,6 +98,42 @@ export default function BoardPage() {
     )
   }
 
+  function applyAttachmentAdded(taskId: number, photo: Photo) {
+    setPage((previous) =>
+      previous.status === 'ready'
+        ? {
+            ...previous,
+            tasks: previous.tasks.map((task) =>
+              task.id === taskId
+                ? {
+                    ...task,
+                    attachments: [
+                      photo,
+                      ...task.attachments.filter((item) => item.id !== photo.id),
+                    ],
+                  }
+                : task,
+            ),
+          }
+        : previous,
+    )
+  }
+
+  function applyAttachmentRemoved(taskId: number, photoId: number) {
+    setPage((previous) =>
+      previous.status === 'ready'
+        ? {
+            ...previous,
+            tasks: previous.tasks.map((task) =>
+              task.id === taskId
+                ? { ...task, attachments: task.attachments.filter((item) => item.id !== photoId) }
+                : task,
+            ),
+          }
+        : previous,
+    )
+  }
+
   async function handleDrop(status: TaskStatus) {
     const taskId = draggedTaskId
     setDraggedTaskId(null)
@@ -198,6 +234,9 @@ export default function BoardPage() {
 
   const { board, tasks, photos, members } = page
 
+  const modalTask =
+    modal?.mode === 'edit' ? (tasks.find((item) => item.id === modal.task.id) ?? modal.task) : null
+
   const socketLabel = {
     connecting: 'подключаемся…',
     open: 'live-обновления включены',
@@ -292,11 +331,19 @@ export default function BoardPage() {
         <TaskModal
           key={modal.mode === 'create' ? `create-${modal.status}` : `edit-${modal.task.id}`}
           heading={modal.mode === 'create' ? `Новая задача — ${STATUS_TITLES[modal.status]}` : 'Изменить задачу'}
-          initialValues={modal.mode === 'create' ? emptyTaskForm(modal.status) : taskToForm(modal.task)}
+          initialValues={
+            modal.mode === 'create'
+              ? emptyTaskForm(modal.status)
+              : taskToForm(modalTask ?? modal.task)
+          }
           users={members}
           onSubmit={handleModalSubmit}
           onDelete={modal.mode === 'edit' ? handleModalDelete : undefined}
           onClose={() => setModal(null)}
+          taskId={modalTask?.id}
+          attachments={modalTask?.attachments}
+          onAttachmentAdded={(photo) => modalTask && applyAttachmentAdded(modalTask.id, photo)}
+          onAttachmentRemoved={(photoId) => modalTask && applyAttachmentRemoved(modalTask.id, photoId)}
         />
       )}
     </div>

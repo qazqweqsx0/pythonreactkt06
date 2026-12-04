@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS task_assignees (
 CREATE TABLE IF NOT EXISTS photos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     board_id INTEGER NOT NULL,
+    task_id INTEGER,
     filename TEXT NOT NULL,
     thumb TEXT NOT NULL,
     uploaded_by INTEGER NOT NULL,
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_tasks_board ON tasks(board_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_board_status ON tasks(board_id, status);
 CREATE INDEX IF NOT EXISTS idx_photos_board ON photos(board_id);
+CREATE INDEX IF NOT EXISTS idx_photos_task ON photos(task_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_members_board ON board_members(board_id);
 CREATE INDEX IF NOT EXISTS idx_assignees_task ON task_assignees(task_id);

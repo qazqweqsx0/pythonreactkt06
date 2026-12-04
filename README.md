@@ -10,13 +10,17 @@
 | --- | --- |
 | ![Вход](docs/screenshots/login.png) | ![Доски](docs/screenshots/boards.png) |
 
-| Доска: участники и live-обновления | Несколько исполнителей у задачи |
+| Доска: участники и live-обновления | Задача: исполнители и вложения |
 | --- | --- |
 | ![Доска](docs/screenshots/board.png) | ![Форма задачи](docs/screenshots/task-modal.png) |
 
 | Персональное уведомление | Профиль |
 | --- | --- |
 | ![Уведомление](docs/screenshots/notifications.png) | ![Профиль](docs/screenshots/profile.png) |
+
+| Тёмная тема: доска | Тёмная тема: форма задачи |
+| --- | --- |
+| ![Тёмная доска](docs/screenshots/board-dark.png) | ![Тёмная форма](docs/screenshots/task-modal-dark.png) |
 
 ---
 
@@ -29,6 +33,11 @@
   Чужая доска отвечает `404`, а не `403` — её существование не раскрывается.
 - **Задачи с несколькими исполнителями** — чекбоксы по участникам доски, на карточке
   видно всех, каждому новому исполнителю уходит персональное уведомление.
+- **Вложения задачи** — картинку можно прикрепить прямо в форме задачи: она уходит на сервер,
+  Pillow делает миниатюру, прогресс приходит по SSE, а в карточке появляется счётчик вложений.
+  Вложения можно удалять.
+- **Тёмная и светлая темы** — переключатель в шапке; выбор запоминается в `localStorage`,
+  по умолчанию берётся тема системы. Вся палитра — CSS-переменные.
 - **WebSocket** — комнаты по доске: создание/изменение/удаление задачи и появление фото
   приходят всем, кто открыл эту доску. Показывается список тех, кто сейчас смотрит доску.
 - **Персональные уведомления** (targeted) — назначили задачу или добавили в доску: событие
@@ -104,11 +113,12 @@ cd back && .venv/bin/python smoke_test.py
 4. `vasya` создаёт задачу и отмечает **двух исполнителей** ✓ → карточка появляется у обоих,
    на ней два имени, обоим исполнителям пришло уведомление.
 5. `vasya` перетаскивает карточку в другую колонку → у `petya` карточка переезжает.
-6. `petya` загружает картинку → виден прогресс отправки и прогресс обработки по SSE,
-   после чего фото появляется у обоих.
+6. `petya` открывает задачу и прикрепляет картинку → виден прогресс отправки и прогресс
+   обработки по SSE, миниатюра появляется в форме и счётчик на карточке — у всех сразу.
 7. `vasya` убирает `petya` из доски → у `petya` доска пропадает и отвечает `404`,
    а его имя исчезает из исполнителей задач — прямо в открытой вкладке `vasya`.
-8. Откройте `/profile` без токена (выйдите и введите адрес) → перебросит на `/login`.
+8. Переключите тему в шапке → оформление меняется мгновенно и запоминается после перезагрузки.
+9. Откройте `/profile` без токена (выйдите и введите адрес) → перебросит на `/login`.
 
 ## Структура
 
@@ -127,9 +137,10 @@ LiveBoard/
 │   └── uploads/               # originals/ и thumbnails/ (создаются при старте)
 └── front/
     ├── src/api/               # axios-клиент и запросы по разделам
-    ├── src/store/             # zustand: авторизация и уведомления
-    ├── src/hooks/             # useRequest, useBoardSocket, useNotificationsSocket
-    ├── src/components/        # Layout, PrivateRoute, TaskCard, TaskModal, MembersPanel, PhotoStrip, Status
+    ├── src/store/             # zustand: авторизация, уведомления, тема
+    ├── src/hooks/             # useRequest, useBoardSocket, useNotificationsSocket, useImageUpload
+    ├── src/components/        # Layout, PrivateRoute, TaskCard, TaskModal, TaskAttachments,
+    │                          # MembersPanel, PhotoStrip, Status
     ├── src/pages/             # Login, Boards, Board, Profile, NotFound
     └── src/types.ts           # все интерфейсы данных и сообщений WebSocket
 ```
@@ -176,6 +187,25 @@ LiveBoard/
 - `PATCH /api/tasks/{id}` с `assignee_ids: []` снимает всех, а непереданное поле ничего
   не меняет. Новым исполнителям (кроме автора изменения) уходит targeted-уведомление.
 
+### Вложения задачи
+
+- Одна таблица `photos` на два вида вложений: `task_id = NULL` — лента доски,
+  `task_id = N` — вложение задачи. Задача отдаёт их в поле `attachments`.
+- Загрузка: `POST /api/tasks/{id}/photos` → `job_id` → SSE-прогресс → на событии `complete`
+  запись попадает в БД, а в комнату доски уходит `task_updated` (для ленты доски —
+  `photo_added`). Фронтенд не перезагружает страницу: карточка и форма обновляются сами.
+- Удаление: `DELETE /api/photos/{id}` — чистит строку и оба файла (оригинал + миниатюра).
+- Форма задачи и лента доски используют один хук `useImageUpload`, чтобы логика
+  «POST → EventSource» не дублировалась.
+
+### Темы
+
+- Палитра описана переменными в `src/index.css`: `:root` — светлая, `[data-theme='dark']` —
+  тёмная. Компоненты ссылаются только на переменные, поэтому тёмная тема не требует
+  правок в разметке.
+- `store/theme.ts` (zustand + `persist`) хранит выбор, `main.tsx` ставит
+  `document.documentElement.dataset.theme` до первого рендера и подписывается на изменения.
+
 ## Соответствие критериям
 
 ### Итоговый проект по дисциплине «Разработка на языке Python для React» (40 баллов)
@@ -187,7 +217,7 @@ LiveBoard/
 | 3. Frontend: ≥3 экрана (10) | `pages/`: Login, Boards, Board, Profile (+ NotFound) |
 | 4. Live-обновления без перезагрузки (6) | `hooks/useBoardSocket.ts`, сценарий в двух вкладках |
 | 5. Защита (4) | этот README + демонстрация ниже |
-| Дополнительно: Pillow + UploadFile | `routers/photos.py`, `components/PhotoStrip.tsx` |
+| Дополнительно: Pillow + UploadFile | `routers/photos.py`, `components/TaskAttachments.tsx`, `components/PhotoStrip.tsx` |
 | Дополнительно: targeted-уведомления (тема 5.3) | `routers/notifications.py` (`notify_user`) + `store/notifications.ts` |
 | Приватные доски и участники | `access.py`, `routers/members.py`, `components/MembersPanel.tsx` |
 
@@ -200,7 +230,7 @@ LiveBoard/
 | Типизированный axios + loading/error/data (10) | `src/api/client.ts`, `hooks/useRequest.ts` |
 | Zustand-хранилище (7) | `store/auth.ts`, `store/notifications.ts` |
 | Авторизация: форма, JWT, interceptors, PrivateRoute, выход (9) | `pages/LoginPage.tsx`, `api/client.ts`, `components/PrivateRoute.tsx`, `Layout.tsx` |
-| Единая стилизация — CSS Modules (4) | `*.module.css` рядом с каждым компонентом |
+| Единая стилизация — CSS Modules (4) | `*.module.css` рядом с каждым компонентом; темы — переменные в `src/index.css` |
 | Качество типизации (3) | интерфейсы для всех данных, props и WS-событий |
 
 ## Осознанные упрощения учебного проекта

@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from access import board_member_ids, ensure_board_access
+from config import settings
 from database import execute, fetch_all, fetch_one, utc_now
-from models.schemas import Task, TaskCreate, TaskUpdate
+from models.schemas import Task, TaskCreate, TaskUpdate, photo_payload
 from realtime.manager import manager
 from routers.auth import get_current_user
 from routers.notifications import notify_user
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Задачи"])
 
@@ -46,12 +50,31 @@ def attach_assignees(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         task["assignees"] = assignees_by_task[task["id"]]
     return tasks
 
+def attach_attachments(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Добавляет задачам вложения одним запросом, без N+1."""
+    if not tasks:
+        return tasks
+    task_ids = [task["id"] for task in tasks]
+    placeholders = ", ".join("?" for _ in task_ids)
+    rows = fetch_all(
+        "SELECT p.*, u.username AS uploaded_by_username FROM photos p "
+        "JOIN users u ON u.id = p.uploaded_by "
+        f"WHERE p.task_id IN ({placeholders}) ORDER BY p.id DESC",
+        tuple(task_ids),
+    )
+    attachments_by_task: dict[int, list[dict[str, Any]]] = {task_id: [] for task_id in task_ids}
+    for row in rows:
+        attachments_by_task[row["task_id"]].append(photo_payload(row))
+    for task in tasks:
+        task["attachments"] = attachments_by_task[task["id"]]
+    return tasks
+
 def load_task(task_id: int) -> dict[str, Any] | None:
-    """Возвращает задачу с исполнителями или None."""
+    """Возвращает задачу с исполнителями и вложениями или None."""
     task = fetch_one(TASK_SELECT + " WHERE t.id = ?", (task_id,))
     if task is None:
         return None
-    return attach_assignees([task])[0]
+    return attach_attachments(attach_assignees([task]))[0]
 
 def ensure_task_exists(task_id: int) -> dict[str, Any]:
     """Возвращает задачу или бросает 404 «Задача не найдена»."""
@@ -59,6 +82,14 @@ def ensure_task_exists(task_id: int) -> dict[str, Any]:
     if task is None:
         raise HTTPException(status_code=404, detail="Задача не найдена")
     return task
+
+def remove_photo_files(photo: dict[str, Any]) -> None:
+    """Удаляет оригинал и миниатюру фото с диска."""
+    for folder, name in (("originals", photo["filename"]), ("thumbnails", photo["thumb"])):
+        try:
+            (settings.upload_path / folder / name).unlink(missing_ok=True)
+        except OSError as error:
+            logger.warning("Не удалось удалить файл %s: %s", name, error)
 
 def validate_assignees(board_id: int, assignee_ids: list[int]) -> list[int]:
     """Проверяет, что исполнители — участники доски, и убирает дубликаты."""
@@ -104,7 +135,7 @@ def list_tasks(
         TASK_SELECT + " WHERE t.board_id = ? ORDER BY t.position, t.id",
         (board_id,),
     )
-    return attach_assignees(tasks)
+    return attach_attachments(attach_assignees(tasks))
 
 @router.post("/api/boards/{board_id}/tasks", response_model=Task, status_code=201)
 async def create_task(
@@ -180,11 +211,15 @@ async def delete_task(
     task_id: int,
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> Response:
-    """Удаляет задачу и рассылает task_deleted."""
+    """Удаляет задачу с вложениями и рассылает task_deleted."""
     task = ensure_task_exists(task_id)
     ensure_board_access(task["board_id"], current_user["id"])
+    photos = fetch_all("SELECT filename, thumb FROM photos WHERE task_id = ?", (task_id,))
+    execute("DELETE FROM photos WHERE task_id = ?", (task_id,))
     execute("DELETE FROM task_assignees WHERE task_id = ?", (task_id,))
     execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    for photo in photos:
+        remove_photo_files(photo)
     await manager.broadcast_to_board(
         task["board_id"], {"type": "task_deleted", "task_id": task_id}
     )

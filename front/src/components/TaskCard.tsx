@@ -32,6 +32,24 @@ export default function TaskCard({ task, onOpen, onDragStart }: TaskCardProps) {
         ) : (
           <span className={styles.noAssignee}>без исполнителя</span>
         )}
+
+        {task.attachments.length > 0 && (
+          <span className={styles.files} title={`Вложений: ${task.attachments.length}`}>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12.5 12.6 21a5 5 0 0 1-7-7l8.4-8.4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.3-2.3l7.7-7.7" />
+            </svg>
+            {task.attachments.length}
+          </span>
+        )}
       </div>
     </article>
   )

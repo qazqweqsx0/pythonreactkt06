@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import type { Task, TaskStatus, User } from '../types'
+import type { Photo, Task, TaskStatus, User } from '../types'
 import { STATUS_TITLES, TASK_STATUSES } from '../types'
 import { getErrorMessage } from '../api/client'
+import TaskAttachments from './TaskAttachments'
 import styles from './TaskModal.module.css'
 
 export interface TaskFormValues {
@@ -18,6 +19,10 @@ interface TaskModalProps {
   onSubmit: (values: TaskFormValues) => Promise<void>
   onDelete?: () => Promise<void>
   onClose: () => void
+  taskId?: number
+  attachments?: Photo[]
+  onAttachmentAdded?: (photo: Photo) => void
+  onAttachmentRemoved?: (photoId: number) => void
 }
 
 export function emptyTaskForm(status: TaskStatus): TaskFormValues {
@@ -40,6 +45,10 @@ export default function TaskModal({
   onSubmit,
   onDelete,
   onClose,
+  taskId,
+  attachments,
+  onAttachmentAdded,
+  onAttachmentRemoved,
 }: TaskModalProps) {
   const [values, setValues] = useState<TaskFormValues>(initialValues)
   const [error, setError] = useState<string | null>(null)
@@ -155,6 +164,15 @@ export default function TaskModal({
             </label>
           ))}
         </fieldset>
+
+        {taskId !== undefined && onAttachmentAdded && onAttachmentRemoved && (
+          <TaskAttachments
+            taskId={taskId}
+            attachments={attachments ?? []}
+            onAdded={onAttachmentAdded}
+            onRemoved={onAttachmentRemoved}
+          />
+        )}
 
         {error && <p className={styles.error}>{error}</p>}
 

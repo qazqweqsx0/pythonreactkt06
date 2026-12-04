@@ -4,6 +4,7 @@ import { markAllNotificationsRead } from '../api/notifications'
 import { useNotificationsSocket } from '../hooks/useNotificationsSocket'
 import { useAuthStore } from '../store/auth'
 import { selectUnreadCount, useNotificationsStore } from '../store/notifications'
+import { useThemeStore } from '../store/theme'
 import { formatTime } from '../lib/format'
 import styles from './Layout.module.css'
 
@@ -16,6 +17,8 @@ export default function Layout() {
   const unread = useNotificationsStore(selectUnreadCount)
   const markAllRead = useNotificationsStore((state) => state.markAllRead)
   const resetNotifications = useNotificationsStore((state) => state.reset)
+  const theme = useThemeStore((state) => state.theme)
+  const toggleTheme = useThemeStore((state) => state.toggle)
   const navigate = useNavigate()
   const [bellOpen, setBellOpen] = useState(false)
 
@@ -55,6 +58,44 @@ export default function Layout() {
           </nav>
 
           <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.themeButton}
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+            >
+              {theme === 'dark' ? (
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19" />
+                </svg>
+              ) : (
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z" />
+                </svg>
+              )}
+            </button>
+
             <div className={styles.bellWrapper}>
               <button
                 type="button"

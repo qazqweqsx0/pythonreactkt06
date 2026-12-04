@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
 from PIL import Image, UnidentifiedImageError
 from sse_starlette.sse import EventSourceResponse
 
@@ -21,6 +21,7 @@ from database import execute, fetch_all, fetch_one, utc_now
 from models.schemas import Photo, photo_payload
 from realtime.manager import manager
 from routers.auth import get_current_user
+from routers.tasks import load_task, remove_photo_files
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ jobs: dict[str, dict[str, Any]] = {}
 PHOTO_SELECT = """
 SELECT p.id,
        p.board_id,
+       p.task_id,
        p.filename,
        p.thumb,
        p.uploaded_by,
@@ -47,6 +49,14 @@ def load_photo(photo_id: int) -> dict[str, Any] | None:
     """Возвращает фото в формате ответа API или None."""
     row = fetch_one(PHOTO_SELECT + " WHERE p.id = ?", (photo_id,))
     return photo_payload(row) if row is not None else None
+
+def ensure_task_access(task_id: int, user_id: int) -> dict[str, Any]:
+    """Возвращает задачу, если у пользователя есть доступ к её доске."""
+    task = fetch_one("SELECT id, board_id FROM tasks WHERE id = ?", (task_id,))
+    if task is None:
+        raise HTTPException(status_code=404, detail="Задача не найдена")
+    ensure_board_access(task["board_id"], user_id)
+    return task
 
 def open_image(path: Path) -> Image.Image:
     """Полностью читает изображение с диска в память."""
@@ -74,24 +84,13 @@ def validate_image(content: bytes) -> None:
     except (UnidentifiedImageError, OSError):
         raise HTTPException(status_code=400, detail="Файл не является корректным изображением")
 
-@router.get("/api/boards/{board_id}/photos", response_model=list[Photo])
-def list_photos(
+async def create_upload_job(
     board_id: int,
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> list[dict[str, Any]]:
-    """Отдаёт фото доски, новые сверху (нужен доступ к доске)."""
-    ensure_board_access(board_id, current_user["id"])
-    rows = fetch_all(PHOTO_SELECT + " WHERE p.board_id = ? ORDER BY p.id DESC", (board_id,))
-    return [photo_payload(row) for row in rows]
-
-@router.post("/api/boards/{board_id}/photos", status_code=202)
-async def upload_photo(
-    board_id: int,
-    file: UploadFile = File(...),
-    current_user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
-    """Принимает картинку, кладёт оригинал на диск и возвращает job_id."""
-    ensure_board_access(board_id, current_user["id"])
+    task_id: int | None,
+    file: UploadFile,
+    user_id: int,
+) -> str:
+    """Проверяет файл, сохраняет оригинал и заводит задачу загрузки."""
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Поддерживаются только изображения PNG и JPEG")
@@ -110,12 +109,77 @@ async def upload_photo(
     job_id = uuid.uuid4().hex
     jobs[job_id] = {
         "board_id": board_id,
+        "task_id": task_id,
         "path": original_path,
         "ext": extension,
-        "user_id": current_user["id"],
+        "user_id": user_id,
     }
-    logger.info("Фото принято: доска %s, job %s", board_id, job_id)
+    logger.info("Фото принято: доска %s, задача %s, job %s", board_id, task_id, job_id)
+    return job_id
+
+@router.get("/api/boards/{board_id}/photos", response_model=list[Photo])
+def list_photos(
+    board_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    """Отдаёт вложения доски без вложений задач, новые сверху."""
+    ensure_board_access(board_id, current_user["id"])
+    rows = fetch_all(
+        PHOTO_SELECT + " WHERE p.board_id = ? AND p.task_id IS NULL ORDER BY p.id DESC",
+        (board_id,),
+    )
+    return [photo_payload(row) for row in rows]
+
+@router.post("/api/boards/{board_id}/photos", status_code=202)
+async def upload_board_photo(
+    board_id: int,
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Принимает вложение доски и возвращает job_id."""
+    ensure_board_access(board_id, current_user["id"])
+    job_id = await create_upload_job(board_id, None, file, current_user["id"])
     return {"job_id": job_id}
+
+@router.post("/api/tasks/{task_id}/photos", status_code=202)
+async def upload_task_photo(
+    task_id: int,
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Принимает вложение задачи и возвращает job_id."""
+    task = ensure_task_access(task_id, current_user["id"])
+    job_id = await create_upload_job(task["board_id"], task_id, file, current_user["id"])
+    return {"job_id": job_id}
+
+@router.delete("/api/photos/{photo_id}", status_code=204)
+async def delete_photo(
+    photo_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> Response:
+    """Удаляет фото, файлы и рассылает событие в комнату доски."""
+    photo = fetch_one(
+        "SELECT board_id, task_id, filename, thumb FROM photos WHERE id = ?",
+        (photo_id,),
+    )
+    if photo is None:
+        raise HTTPException(status_code=404, detail="Фото не найдено")
+    ensure_board_access(photo["board_id"], current_user["id"])
+
+    execute("DELETE FROM photos WHERE id = ?", (photo_id,))
+    remove_photo_files(photo)
+
+    if photo["task_id"] is None:
+        await manager.broadcast_to_board(
+            photo["board_id"], {"type": "photo_removed", "photo_id": photo_id}
+        )
+    else:
+        task = load_task(photo["task_id"])
+        if task is not None:
+            await manager.broadcast_to_board(
+                photo["board_id"], {"type": "task_updated", "task": task}
+            )
+    return Response(status_code=204)
 
 @router.get("/api/uploads/{job_id}/events")
 async def upload_events(job_id: str, request: Request) -> EventSourceResponse:
@@ -157,16 +221,31 @@ async def process_upload(
             return
 
         photo_id = execute(
-            "INSERT INTO photos (board_id, filename, thumb, uploaded_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (job["board_id"], Path(job["path"]).name, thumb_name, job["user_id"], utc_now()),
+            "INSERT INTO photos (board_id, task_id, filename, thumb, uploaded_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                job["board_id"],
+                job["task_id"],
+                Path(job["path"]).name,
+                thumb_name,
+                job["user_id"],
+                utc_now(),
+            ),
         )
         photo = load_photo(photo_id)
         if photo is None:
             raise HTTPException(status_code=500, detail="Не удалось сохранить фото")
-        await manager.broadcast_to_board(
-            job["board_id"], {"type": "photo_added", "photo": photo}
-        )
+
+        if job["task_id"] is None:
+            await manager.broadcast_to_board(
+                job["board_id"], {"type": "photo_added", "photo": photo}
+            )
+        else:
+            task = load_task(job["task_id"])
+            if task is not None:
+                await manager.broadcast_to_board(
+                    job["board_id"], {"type": "task_updated", "task": task}
+                )
         yield {"event": "complete", "data": json.dumps({"photo": photo}, ensure_ascii=False)}
     except Exception:
         logger.exception("Ошибка обработки загрузки %s", job_id)

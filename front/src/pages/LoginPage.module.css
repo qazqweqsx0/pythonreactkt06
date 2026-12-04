@@ -29,7 +29,7 @@
   background: var(--accent);
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -117,7 +117,7 @@
   border-radius: 9px;
   border: none;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
 }

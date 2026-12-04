@@ -97,6 +97,19 @@ class MemberCreate(BaseModel):
         return value
 
 
+class Photo(BaseModel):
+    """Фото в ответах API."""
+
+    id: int
+    board_id: int
+    task_id: int | None
+    url: str
+    thumb_url: str
+    uploaded_by: int
+    uploaded_by_username: str
+    created_at: str
+
+
 class Task(BaseModel):
     """Задача в ответах API."""
 
@@ -107,6 +120,7 @@ class Task(BaseModel):
     status: TaskStatus
     position: float
     assignees: list[User]
+    attachments: list[Photo]
     created_at: str
 
 
@@ -137,18 +151,6 @@ class TaskUpdate(BaseModel):
     assignee_ids: list[int] | None = None
 
 
-class Photo(BaseModel):
-    """Фото в ответах API."""
-
-    id: int
-    board_id: int
-    url: str
-    thumb_url: str
-    uploaded_by: int
-    uploaded_by_username: str
-    created_at: str
-
-
 class Notification(BaseModel):
     """Уведомление в ответах API."""
 
@@ -159,11 +161,17 @@ class Notification(BaseModel):
 
 
 def photo_payload(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Добавляет к строке БД публичные url и thumb_url фото."""
-    data = dict(row)
-    data["url"] = f"/uploads/originals/{data['filename']}"
-    data["thumb_url"] = f"/uploads/thumbnails/{data['thumb']}"
-    return data
+    """Собирает фото в формате ответа API из строки БД."""
+    return {
+        "id": row["id"],
+        "board_id": row["board_id"],
+        "task_id": row["task_id"],
+        "url": f"/uploads/originals/{row['filename']}",
+        "thumb_url": f"/uploads/thumbnails/{row['thumb']}",
+        "uploaded_by": row["uploaded_by"],
+        "uploaded_by_username": row["uploaded_by_username"],
+        "created_at": row["created_at"],
+    }
 
 
 def notification_payload(row: Mapping[str, Any]) -> dict[str, Any]:

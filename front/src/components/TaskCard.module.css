@@ -35,7 +35,19 @@
 }
 
 .footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 12px;
+}
+
+.files {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .assignees {
