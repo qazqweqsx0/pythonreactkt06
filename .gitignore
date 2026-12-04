@@ -1,0 +1,25 @@
+# зависимости
+node_modules/
+.venv/
+
+# сборка
+dist/
+build/
+
+# база данных и загруженные файлы
+*.db
+*.db-wal
+*.db-shm
+back/uploads/originals/*
+back/uploads/thumbnails/*
+!back/uploads/originals/.gitkeep
+!back/uploads/thumbnails/.gitkeep
+
+# прочее
+__pycache__/
+*.pyc
+.DS_Store
+
+# ВАЖНО: в этом учебном проекте back/.env и front/.env коммитятся специально,
+# чтобы проект запускался сразу после клонирования. В реальном проекте
+# файл .env с секретами в git не добавляют — только .env.example.

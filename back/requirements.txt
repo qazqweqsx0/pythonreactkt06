@@ -1,0 +1,7 @@
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic-settings==2.16.4
+python-multipart==0.0.34
+PyJWT==2.15.1
+Pillow==13.0.0
+sse-starlette==3.7.1
